@@ -231,11 +231,10 @@ close. Run it after any change to either engine and before publishing a re-expor
 
 To rebuild the bundle: `python src/export_static.py` (writes `web/public/data/`).
 
-> The committed bundle is only partly current. `cf_virtual.json` is the full-year
-> three-mode result. The hour files predate the derate modes and carry only the
-> `all_supply` δ, so the browser fits the other two itself from the same stack; the price
-> setter and bidder influence tabs are still `all_supply` results and say so.
-> `cf_modes_sample.json` is the three-mode check on the 120 hours.
+> The committed bundle is current: the hour files carry the fitted δ for all three modes,
+> `cf_virtual.json` is the full-year three-mode result, `cf_modes_sample.json` is the
+> same check on the 120 bundled hours, and the price setter and bidder influence tabs are
+> `physical_only` runs.
 
 ## Running it
 
@@ -288,11 +287,10 @@ file names, so the published numbers stay reproducible; other modes write suffix
 These are different questions and the data separates them sharply. A bidder is **marginal**
 when their block sits exactly at the clearing price; **pivotal** when removing them moves it.
 
-> Everything in this section was computed under the original `all_supply` derate and has
-> not been rerun. Who is *marginal* barely depends on the treatment, since every mode
-> clears back onto the published price. Who is *pivotal* does: withholding a virtual bidder
-> under `all_supply` removes its supply at about 70% weight and its demand at full weight,
-> so the sign and size of each virtual bidder's impact below should not be relied on.
+> Everything in this section is computed under the default `physical_only` derate. Who is
+> *marginal* does not depend on the treatment, since every mode clears back onto the
+> published price: the class shares below are identical to the earlier `all_supply` run.
+> Who is *pivotal* does depend on it, and those figures changed.
 
 By resource class, share-weighted over 8,734 hours:
 
@@ -312,15 +310,41 @@ But being marginal is not the same as mattering:
 
 | Bidder (SC) | Class | Hours marginal | Hours pivotal | Mean abs impact |
 |---|---|---:|---:|---:|
-| V186155 | virtual | 856 | 6,404 | $0.55 |
-| 187496 | generator | 699 | 8,575 | $1.23 |
-| 245368 | generator | 574 | 8,625 | $2.90 |
-| 139213 | generator | 531 | 8,703 | $3.90 |
+| V186155 | virtual | 856 | 6,486 | $0.57 |
+| 187496 | generator | 699 | 8,564 | $1.09 |
+| 245368 | generator | 574 | 8,616 | $2.65 |
+| 139213 | generator | 532 | 8,697 | $3.98 |
 
 The top virtual sets the price more often than any physical bidder, yet removing it moves
-the price by $0.55 on average — it is individually replaceable. The generator sets the price
+the price by $0.57 on average — it is individually replaceable. The generator sets the price
 less often but is worth seven times as much when withdrawn. **Price formation lives closer
 to *marginal*; market power lives closer to *pivotal*.**
+
+Impact is the price with the bidder minus the price without it, averaged over the hours
+where the two differ. Under `physical_only`, 134 of the 161 virtual participants lower the
+price on average and 27 raise it, which matches the full-year counterfactual. Under
+`all_supply` the individual signs were biased upward for the same reason the aggregate was.
+
+Patterns worth a closer look (flagged, not explained):
+
+- **Offsetting positions.** About two thirds of the virtual MW submitted in pivotal hours
+  is matched by the same participant's bids on the other side in the same hour. Several
+  large participants are almost perfectly two-sided: V190212 (355 MW supply / 337 MW
+  demand), V158679 (356 / 334), V146301 (541 / 498), V697744 (379 / 350).
+- **Large impact from a nearly flat book.** V172906 has the largest price impact of any
+  virtual participant ($0.70 mean absolute, pivotal in 7,644 hours) while its supply and
+  demand bids offset 91% by volume.
+- **Direction against the book.** V186155 submits more than twice as much virtual supply
+  as demand (870 MW against 379 MW) yet its presence *raises* the price by $0.17 on
+  average. It is also the most frequent price setter in the market.
+- **Paired positions across two nodes.** At the participant-and-node level (every 6th
+  hour), the largest virtual impacts come in mirrored pairs: V158679 offers about 630 MW
+  of virtual supply at node 878911 and bids about 750 MW of virtual demand at node 695510;
+  V146301 holds almost the same pair (720 MW / 740 MW), and V622161 a smaller one
+  (315 MW / 315 MW). Each leg moves the system price by $1.2-1.4 in the hours it is
+  pivotal, in opposite directions. Three participants holding the same two-node spread
+  is the kind of pattern this single-price model cannot evaluate: the position is a bet
+  on the price difference between the two nodes, which the surrogate does not clear.
 
 > Keying matters here. Virtual bids carry no resource id, so a resource-level ranking that
 > keys them by `PSEUDO_SC_ID` compares 164 virtual entities against 3,164 physical ones and
