@@ -1,10 +1,12 @@
 """Fit the supply-availability derate that reconciles the engine with real prices.
 
-At the realised clearing price p*, market balance requires
+At the realised clearing price p*, market balance requires (legacy `all_supply` mode)
 
     delta * supply(p*) = demand(p*)      =>      delta = demand(p*) / supply(p*)
 
 so every historical hour yields one observation of `delta` directly, with no search.
+What the derate scales is a modelling choice with three modes; the formula for each
+lives in one place, `engine.clearing.fit_delta`, and this module only calls it.
 This is the bridge between a merit-order stack that offers far more capacity than the
 network can deliver and the price CAISO actually published.
 
@@ -21,7 +23,7 @@ import sys, pathlib
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[1]))
 from config import DERIVED
 from db import connect
-from engine.clearing import clear
+from engine.clearing import DERATE_MODES, clear, delta_column, fit_delta
 from engine.loader import load_hour
 
 
@@ -50,7 +52,7 @@ def fit_hours(con, timestamps) -> pd.DataFrame:
         rows.append(dict(
             ts_gmt=ts, actual_mce=actual, raw_lambda=raw.price,
             supply_at_actual=s_at, demand_at_actual=d_at,
-            delta=d_at / s_at if s_at > 0 else np.nan,
+            **{delta_column(m): fit_delta(stack, actual, m) for m in DERATE_MODES},
             offered_supply=float(stack.supply_mw.sum()),
             offered_demand=float(stack.demand_mw.sum()),
             virtual_supply=float(stack.supply_mw[stack.supply_virtual].sum()),
@@ -71,10 +73,12 @@ if __name__ == "__main__":
     df = fit_hours(con, [all_hours[i] for i in sample])
     df.to_parquet(DERIVED / "calib_sample.parquet")
 
-    d = df.delta.replace([np.inf, -np.inf], np.nan).dropna()
     print(f"hours fitted: {len(df)}")
-    print(f"\nsupply-availability derate delta:")
-    print(d.describe(percentiles=[.05, .25, .5, .75, .95]).round(3).to_string())
+    for m in DERATE_MODES:
+        d = df[delta_column(m)].replace([np.inf, -np.inf], np.nan)
+        print(f"\nsupply-availability derate delta [{m}]  "
+              f"(skipped, no valid derate: {int(d.isna().sum())}):")
+        print(d.dropna().describe(percentiles=[.05, .25, .5, .75, .95]).round(3).to_string())
     print(f"\nraw engine lambda vs actual MCE:")
     err = df.raw_lambda - df.actual_mce
     print(f"  mean error {err.mean():8.2f}   median {err.median():8.2f}   "

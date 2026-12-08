@@ -29,6 +29,7 @@ import sys, pathlib
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[1]))
 from config import DERIVED, MODELS
 from db import connect
+from engine.clearing import DERATE_MODES, delta_column
 
 TRAIN_MONTHS = list(range(1, 10))
 TEST_MONTHS = [10, 11, 12]
@@ -135,7 +136,9 @@ if __name__ == "__main__":
     te = assemble(sample_panel(con, TEST_MONTHS, N_TEST_HOURS, SEED + 1))
     print(f"  train {len(tr):,} node-hours | test {len(te):,}", flush=True)
 
-    DROP = {"ts_gmt", "lmp", "mcc", "mcl", "mce", "basis", "actual_mce", "delta", "opr_dt"}
+    # every fitted derate is derived from the realised price - all of them leak
+    DROP = ({"ts_gmt", "lmp", "mcc", "mcl", "mce", "basis", "actual_mce", "opr_dt"}
+            | {delta_column(m) for m in DERATE_MODES})
     cols = [c for c in tr.columns if c not in DROP]
 
     params = dict(objective="regression", metric="l2", learning_rate=0.06,

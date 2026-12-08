@@ -26,6 +26,7 @@ import sys, pathlib
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 from config import DERIVED, MODELS, ROOT
 from db import connect
+from engine.clearing import DERATE_MODES, LEGACY_DERATE_MODE, delta_column
 from engine.loader import load_month
 from api import service
 
@@ -99,7 +100,17 @@ def main() -> None:
             if st is None:
                 continue
             row = feats[feats.ts_gmt == ts].iloc[0]
-            delta = float(row["delta"]) if np.isfinite(row.get("delta", np.nan)) else 0.7
+            # One fitted derate per mode, full precision. pick_hours only selects
+            # hours with a published price, so the legacy derate is always present;
+            # a mode with no valid derate for the hour is exported as null and the
+            # browser refuses to clear in it rather than guessing a value.
+            deltas = {m: (float(row[delta_column(m)])
+                          if np.isfinite(row.get(delta_column(m), np.nan)) else None)
+                      for m in DERATE_MODES}
+            delta = deltas[LEGACY_DERATE_MODE]
+            if delta is None:
+                print(f"  {ts}: no fitted derate, not exported", flush=True)
+                continue
 
             owners = sorted({str(o) for o in
                              np.concatenate([st.supply_owner, st.demand_owner])})
@@ -118,8 +129,9 @@ def main() -> None:
             act = actual_all[actual_all.ts_gmt == ts].set_index("node_key").lmp
 
             payload = dict(
-                # full precision: rounding the derate flips razor-thin ties
-                ts=str(ts), delta=delta,
+                # full precision: rounding the derate flips razor-thin ties.
+                # `delta` is the legacy all_supply value; `deltas` has every mode.
+                ts=str(ts), delta=delta, deltas=deltas,
                 actual_mce=None if not np.isfinite(row.get("actual_mce", np.nan))
                            else round(float(row["actual_mce"]), 3),
                 iso_load=round(float(row.get("iso_load", np.nan)), 1),
@@ -161,6 +173,10 @@ def main() -> None:
     dump("meta", apimain.meta)
     dump("modelspec", apimain.modelspec)
     dump("cf_virtual", apimain.cf_virtual)
+    # three-mode check recomputed from the hours just written, so it always
+    # describes this bundle
+    from analysis import derate_sample
+    dump("cf_modes_sample", lambda: apimain._clean(derate_sample.build(OUT)))
     dump("validation", apimain.validation)
     for lvl in ("sc", "res"):
         dump(f"influence_{lvl}", lambda l=lvl: apimain.influence(l, 60))

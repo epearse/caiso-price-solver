@@ -22,7 +22,7 @@ import pandas as pd
 import sys, pathlib
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[1]))
 from db import connect
-from config import DAM_LMP, NODE_GEO_XLS, DERIVED
+from config import DAM_LMP, NODE_GEO_XLS, DERIVED, ROOT
 
 
 def build_node_dim(con: duckdb.DuckDBPyConnection) -> None:
@@ -31,10 +31,23 @@ def build_node_dim(con: duckdb.DuckDBPyConnection) -> None:
     Coordinates come from CAISO's own published location list keyed on the *real*
     NODE_ID. Rows with degenerate lat/lon (~0,0 placeholders) are dropped.
     """
-    geo = pd.read_excel(NODE_GEO_XLS, sheet_name="LMPLocations_vs_FullList.csv")
-    geo = geo.rename(columns={"name": "node_id", "type": "node_kind",
-                              "latitude": "lat", "longitude": "lon"})
-    geo = geo[(geo.lat.abs() > 1) & (geo.lon.abs() > 1)].drop_duplicates("node_id")
+    if NODE_GEO_XLS.exists():
+        geo = pd.read_excel(NODE_GEO_XLS, sheet_name="LMPLocations_vs_FullList.csv")
+        geo = geo.rename(columns={"name": "node_id", "type": "node_kind",
+                                  "latitude": "lat", "longitude": "lon"})
+        geo = geo[(geo.lat.abs() > 1) & (geo.lon.abs() > 1)].drop_duplicates("node_id")
+    else:
+        # Without the spreadsheet, fall back to the coordinates already published in
+        # the static bundle. They were derived from that same spreadsheet (already
+        # filtered, rounded to 4 dp), so the mapped node set is unchanged; only
+        # `node_kind`, which nothing downstream reads, is lost.
+        import json
+        nodes = json.loads((ROOT / "web" / "public" / "data" / "nodes.json").read_text())
+        geo = pd.DataFrame(dict(node_id=nodes["node_id"], node_kind=None,
+                                lat=nodes["lat"], lon=nodes["lon"]))
+        geo["node_kind"] = geo.node_kind.astype("string")
+        print(f"  {NODE_GEO_XLS.name} not found: using {len(geo):,} coordinates "
+              f"from the exported nodes.json", flush=True)
     con.register("geo_df", geo[["node_id", "node_kind", "lat", "lon"]])
 
     con.execute(f"""
@@ -115,6 +128,16 @@ def build_node_panel(con: duckdb.DuckDBPyConnection) -> None:
 if __name__ == "__main__":
     con = connect(threads=4, memory="10GB")
     con.execute("pragma max_temp_directory_size='60GiB'")
+    if "--mce-only" in sys.argv:
+        # The system energy price is all the clearing engine and the counterfactuals
+        # need. The node dimension and nodal panel (which need the location
+        # spreadsheet and most of the run time) only feed the nodal model and the map.
+        print("mce_hourly ...", flush=True); build_mce(con)
+        print(con.execute(
+            f"select count(*) as n_hours, round(avg(mce),2) as avg_mce, "
+            f"max(n_distinct_mce) as max_distinct "
+            f"from '{DERIVED}/mce_hourly.parquet'").df().to_string(index=False))
+        sys.exit(0)
     print("node_dim ...", flush=True);   build_node_dim(con)
     print("mce_hourly ...", flush=True); build_mce(con)
     print("node_hour ...", flush=True);  build_node_panel(con)

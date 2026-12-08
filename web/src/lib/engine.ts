@@ -10,6 +10,20 @@
 export const BID_FLOOR = -150;
 export const BID_CAP = 1000;
 
+/**
+ * What the availability derate scales. The physical story behind the derate does not
+ * apply to a financial (virtual) bid, so this is a modelling choice — and the sign of
+ * the with/without-virtuals result depends on it. Must match clearing.py exactly.
+ *
+ *   all_supply     δ·(phys supply + virt supply) = demand            (original)
+ *   physical_only  δ·phys supply + virt supply = demand              (default)
+ *   symmetric      δ·(phys supply + virt supply) = phys demand + δ·virt demand
+ */
+export const DERATE_MODES = ['all_supply', 'physical_only', 'symmetric'] as const;
+export type DerateMode = (typeof DERATE_MODES)[number];
+export const DEFAULT_DERATE_MODE: DerateMode = 'physical_only';
+export const LEGACY_DERATE_MODE: DerateMode = 'all_supply';
+
 /** Columnar side of the stack: price, MW, owner index — parallel arrays. */
 export interface Side { p: number[]; m: number[]; o: number[] }
 
@@ -119,7 +133,68 @@ function marginalAt(stack: Stack, price: number): Pick<Clearing, 'marginalSide' 
   return { marginalSide: 'none', marginal: [] };
 }
 
-export function clear(stack: Stack, delta = 1): Clearing {
+/** One side split into its physical and virtual blocks. */
+function split(s: Side, stack: Stack): { phys: Side; virt: Side } {
+  const phys: Side = { p: [], m: [], o: [] }, virt: Side = { p: [], m: [], o: [] };
+  for (let i = 0; i < s.p.length; i++) {
+    const t = stack.ownerVirtual[s.o[i]] ? virt : phys;
+    t.p.push(s.p[i]); t.m.push(s.m[i]); t.o.push(s.o[i]);
+  }
+  return { phys, virt };
+}
+
+const total = (s: Side) => s.m.reduce((a, b) => a + b, 0);
+
+/** MW at or beyond a price, split physical / virtual (supply <= p, demand >= p). */
+export function inTheMoney(stack: Stack, pStar: number) {
+  const q = { supply: 0, demand: 0, physSupply: 0, virtSupply: 0, physDemand: 0, virtDemand: 0 };
+  const s = stack.supply, d = stack.demand;
+  for (let i = 0; i < s.p.length; i++) {
+    if (s.p[i] > pStar) continue;
+    q.supply += s.m[i];
+    if (stack.ownerVirtual[s.o[i]]) q.virtSupply += s.m[i]; else q.physSupply += s.m[i];
+  }
+  for (let i = 0; i < d.p.length; i++) {
+    if (d.p[i] < pStar) continue;
+    q.demand += d.m[i];
+    if (stack.ownerVirtual[d.o[i]]) q.virtDemand += d.m[i]; else q.physDemand += d.m[i];
+  }
+  return q;
+}
+
+/**
+ * The derate implied by the realised price, for one mode — port of `fit_delta`.
+ * NaN when the denominator is not positive or the result is negative or non-finite.
+ */
+export function fitDelta(stack: Stack, pStar: number, mode: DerateMode): number {
+  const q = inTheMoney(stack, pStar);
+  let num: number, den: number;
+  if (mode === 'all_supply') { num = q.demand; den = q.supply; }
+  else if (mode === 'physical_only') { num = q.demand - q.virtSupply; den = q.physSupply; }
+  else { num = q.physDemand; den = q.supply - q.virtDemand; }
+  if (!(den > 0)) return NaN;
+  const d = num / den;
+  return Number.isFinite(d) && d >= 0 ? d : NaN;
+}
+
+/** The stack as the engine sees it — block MW pre-scaled by the derate. For plotting. */
+export function effectiveStack(stack: Stack, delta: number, mode: DerateMode): Stack {
+  const scale = (s: Side, which: 'all' | 'phys' | 'virt' | 'none'): Side => ({
+    p: s.p, o: s.o,
+    m: s.m.map((v, i) => {
+      const isV = stack.ownerVirtual[s.o[i]];
+      const hit = which === 'all' || (which === 'phys' && !isV) || (which === 'virt' && isV);
+      return hit ? v * delta : v;
+    }),
+  });
+  return {
+    ...stack,
+    supply: scale(stack.supply, mode === 'physical_only' ? 'phys' : 'all'),
+    demand: scale(stack.demand, mode === 'symmetric' ? 'virt' : 'none'),
+  };
+}
+
+export function clear(stack: Stack, delta = 1, mode: DerateMode = DEFAULT_DERATE_MODE): Clearing {
   const s = stack.supply, d = stack.demand;
   const none = { marginalSide: 'none' as const, marginal: [] };
   const totalSupply = s.m.reduce((a, b) => a + b, 0);
@@ -130,19 +205,38 @@ export function clear(stack: Stack, delta = 1): Clearing {
   }
 
   const grid = [...new Set([...s.p, ...d.p])].sort((a, b) => a - b);
-  const sup = supplyCurve(s, grid).map((v) => v * delta);
-  const dem = demandCurve(d, grid);
+  // The legacy branch keeps the original order of operations (one cumulative sum
+  // over the whole side, then one multiply) so `all_supply` is unchanged.
+  let sup: number[], dem: number[], effectiveSupply: number;
+  if (mode === 'all_supply') {
+    sup = supplyCurve(s, grid).map((v) => v * delta);
+    dem = demandCurve(d, grid);
+    effectiveSupply = totalSupply * delta;
+  } else if (mode === 'physical_only') {
+    const { phys, virt } = split(s, stack);
+    const sv = supplyCurve(virt, grid);
+    sup = supplyCurve(phys, grid).map((v, i) => v * delta + sv[i]);
+    dem = demandCurve(d, grid);
+    effectiveSupply = total(phys) * delta + total(virt);
+  } else {
+    const { phys, virt } = split(d, stack);
+    const dv = demandCurve(virt, grid);
+    sup = supplyCurve(s, grid).map((v) => v * delta);
+    dem = demandCurve(phys, grid).map((v, i) => v + dv[i] * delta);
+    effectiveSupply = totalSupply * delta;
+  }
 
-  // `delta` is defined as demand(p*)/supply(p*) at the realised price, so the
-  // feasibility test is an exact tie at that price and the outcome would otherwise
-  // depend on floating-point summation order. Must match clearing.py exactly.
+  // `delta` is fitted so that scaled supply equals scaled demand EXACTLY at the
+  // realised price, in every mode, so the feasibility test is an exact tie there and
+  // the outcome would otherwise depend on floating-point summation order. Must match
+  // clearing.py exactly.
   let k = -1;
   for (let i = 0; i < grid.length; i++) {
     const tol = 1e-6 + Math.abs(dem[i]) * 1e-9;
     if (sup[i] >= dem[i] - tol) { k = i; break; }
   }
   if (k < 0) {
-    return { price: BID_CAP, quantity: totalSupply * delta,
+    return { price: BID_CAP, quantity: effectiveSupply,
              supplyAtPrice: sup[sup.length - 1], demandAtPrice: dem[dem.length - 1],
              binding: 'supply_short', ...none };
   }

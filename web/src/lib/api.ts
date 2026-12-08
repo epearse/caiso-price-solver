@@ -6,8 +6,15 @@ export interface NodeRow { node_key: number; node_id: string; lat: number; lon: 
 
 export interface CurvePoint { price: number; mw: number }
 
+export type DerateMode = 'all_supply' | 'physical_only' | 'symmetric';
+export const DERATE_MODES: DerateMode[] = ['all_supply', 'physical_only', 'symmetric'];
+export const DEFAULT_DERATE_MODE: DerateMode = 'physical_only';
+export const LEGACY_DERATE_MODE: DerateMode = 'all_supply';
+
 export interface ClearResult {
   ts: string; delta: number; actual_mce: number | null;
+  /** The mode actually cleared in; differs from the request only on a fallback. */
+  derate_mode: DerateMode;
   base: { price: number; quantity: number; binding: string };
   scenario: { price: number; quantity: number; binding: string };
   delta_price: number;
@@ -27,6 +34,8 @@ export interface Scenario {
   supply_price_shift: number; demand_price_shift: number;
   supply_mw_scale: number; demand_mw_scale: number;
   delta_override: number | null;
+  /** Which blocks the derate scales. Not a scenario edit: base and scenario share it. */
+  derate_mode?: DerateMode;
 }
 
 export const emptyScenario: Scenario = {
@@ -41,11 +50,39 @@ export interface InfluenceRow { owner: string; n_pivotal: number; mean_impact: n
   mean_abs_impact: number; total_abs: number; max_impact: number; min_impact: number;
   is_virtual: boolean }
 
+export interface CFOverall {
+  /** Unweighted across hours: a 3 a.m. hour counts the same as a 6 p.m. peak. */
+  mean: number; median: number; sd: number; mean_abs: number;
+  pct_hours_moved: number; p05: number; p95: number; n: number;
+}
+/** Per-mode summary. Dollar figures are the day-ahead energy cost effect, system price only. */
+export interface CFModeSummary {
+  overall: CFOverall & {
+    share_positive: number; load_weighted_mean: number | null; cost_usd: number | null;
+    load_mwh: number; n_with_load: number; n_skipped: number };
+  monthly: { month: number; mean: number; std: number; min: number; max: number; count: number;
+    median: number; share_positive: number; load_weighted_mean: number | null;
+    cost_usd: number | null }[];
+  by_hour: { opr_hr: number; mean: number; count: number; load_weighted_mean: number | null;
+    cost_usd: number | null }[];
+  net_virtual?: { virt_supply_itm: number; virt_demand_itm: number; net_supply_raw: number;
+    share_net_supply_raw: number; net_supply_engine?: number; share_net_supply_engine?: number };
+  reproduction?: { median_abs_miss: number; worst_abs_miss: number };
+}
 export interface CFVirtual {
-  overall: { mean: number; median: number; sd: number; mean_abs: number;
-    pct_hours_moved: number; p05: number; p95: number; n: number };
+  /** Legacy `all_supply` result in its original shape. */
+  overall: CFOverall;
   monthly: { month: number; mean: number; std: number; min: number; max: number; count: number }[];
   series: { ts: string; delta_price: number; price_with: number; price_without: number }[];
+  /** Absent in a bundle exported before the derate modes existed. */
+  modes?: Partial<Record<DerateMode, CFModeSummary>>;
+  series_by_mode?: Partial<Record<DerateMode, number[]>>;
+  default_mode?: DerateMode;
+}
+/** Three-mode check on the exported hours only. A sample, never a full-year figure. */
+export interface CFModesSample {
+  scope: 'sample'; n_hours: number; cost_label: string; caveat: string;
+  modes: Partial<Record<DerateMode, CFModeSummary>>;
 }
 
 export interface Meta {
@@ -54,6 +91,9 @@ export interface Meta {
   system_metrics: Record<string, { n: number; mae: number; rmse: number; bias: number;
     r2: number; corr: number }>;
   nodal_metrics: { model: string; n: number; mae: number; rmse: number; r2: number }[];
+  /** Absent in a bundle exported before the derate modes existed (everything all_supply). */
+  derate?: { modes: DerateMode[]; default: DerateMode;
+    analysis: Record<string, DerateMode | null> };
 }
 
 export interface ErrStats {
@@ -80,6 +120,8 @@ export interface Diagnostics {
   derate: {
     distribution: Record<string, number>;
     autocorr: { lag1: number; lag24: number; lag168: number };
+    by_mode?: { mode: DerateMode; n: number; n_skipped: number; mean: number; sd: number;
+      p05: number; p50: number; p95: number; min: number; max: number }[];
     by_month: { group: string; mean: number; sd: number; n: number }[];
     by_hour: { group: string; mean: number; sd: number; n: number }[];
     forecast: { mae: number; bias: number; rmse: number; r2: number; n: number };
@@ -113,12 +155,16 @@ export interface PriceSetter {
     n_pivotal: number; mean_abs_impact: number; is_virtual: boolean; main_res_type: string }[];
   n_setters: number;
   total_weighted_hours: number;
+  derate_mode?: DerateMode;
 }
 
 export interface ModelSpec {
   data: { bid_blocks: number; virtual_blocks: number; node_hours: number; hours: number;
     hours_labelled: number; n_nodes: number; n_geo_nodes: number };
   derate: { mean: number; sd: number; p05: number; p95: number; min: number; max: number };
+  derate_modes?: { default: DerateMode; forecast: DerateMode;
+    stats: { mode: DerateMode; mean: number; sd: number; p05: number; p95: number;
+      n: number; n_skipped: number }[] };
   models: { name: string; n_features: number; n_trees: number;
     top_features: FeatureDoc[]; all_features: FeatureDoc[];
     families: { family: string; label: string; n: number; gain_share: number }[] }[];
@@ -143,6 +189,7 @@ const liveApi = {
   hours: (month: number) => get<HourRow[]>(`/api/hours?month=${month}`),
   owners: (ts: string, level = 'sc') => get<OwnerRow[]>(`/api/owners/${ts}?level=${level}`),
   cfVirtual: () => get<CFVirtual>('/api/counterfactual/virtual'),
+  cfModesSample: () => get<CFModesSample>('/api/counterfactual/virtual/sample'),
   priceSetter: (level: string, top = 40) =>
     get<PriceSetter>(`/api/pricesetter/${level}?top=${top}`),
   influence: (level: string, top = 40) => get<InfluenceRow[]>(`/api/influence/${level}?top=${top}`),

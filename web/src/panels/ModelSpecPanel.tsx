@@ -155,6 +155,17 @@ Boundary cases:
               is read off market balance at the realised price, so every historical hour yields one
               observation directly:</p>
             <Eq>{`δ(h) = demand(p*) / supply(p*)      evaluated at the published price p*`}</Eq>
+            <p><Em>What δ scales is a choice.</Em> That formula derates every supply block,
+              virtual ones included, and no demand block. Two alternatives are implemented, each
+              with its own balance condition and therefore its own fitted δ:</p>
+            <Eq>{`all_supply      δ · (S_phys + S_virt) = D                  δ = D / (S_phys + S_virt)
+physical_only   δ · S_phys + S_virt = D                    δ = (D − S_virt) / S_phys
+symmetric       δ · (S_phys + S_virt) = D_phys + δ · D_virt   δ = D_phys / (S_phys + S_virt − D_virt)
+
+    S, D = MW at or beyond p* (supply ≤ p*, demand ≥ p*); D = D_phys + D_virt`}</Eq>
+            <p>The counterfactuals default to <Code>physical_only</Code>. The structural
+              forecaster in §7 and the validation table are still on <Code>all_supply</Code>,
+              where δ is only a calibration scalar.</p>
             <p><Em>Nodal reconstruction.</Em> With MCE from the engine and basis from the model:</p>
             <Eq>{`LMP(n,h) = MCE(h) + basis(n,h)
 basis(n,h) = f( node history(n) , system state(h) , stack shape(h) , virtual distribution(h) )`}</Eq>
@@ -422,7 +433,33 @@ basis(n,h) = f( node history(n) , system state(h) , stack shape(h) , virtual dis
                 step-function merit-order model, not an error in the fit, and it sets the
                 resolution below which none of the counterfactuals here should be read.
               </p>
+              <p>
+                <Em>The derate does not describe a virtual bid.</Em> Every reason given above is
+                physical; a convergence bid is financial. As first built, the engine derated
+                virtual supply along with everything else and left virtual demand at full weight,
+                so 100 MW of virtual supply counted as about 70 MW against 100 MW of virtual
+                demand. A trader with equal buy and sell volume then looks like a net buyer, and
+                removing virtuals mechanically lowers the modelled price. On the exported sample
+                hours that one choice decides the sign of the virtual-bid result, while all three
+                treatments reproduce the published price to the same tolerance. None is provably
+                right — some virtual bids do fail to clear behind
+                congestion, on both sides — so the treatment is selectable and the Virtual bids
+                tab reports all three. The statistics below describe the original
+                {' '}<Code>all_supply</Code> δ, the one the forecaster predicts.
+              </p>
             </Prose>
+            {spec.derate_modes && spec.derate_modes.stats.length > 1 && (
+              <div className="mt-4 max-w-xl">
+                <p className="mb-2 text-[10.5px] font-medium uppercase tracking-wider text-[var(--text-muted)]">
+                  Fitted δ by treatment
+                </p>
+                {spec.derate_modes.stats.map((s) => (
+                  <Row key={s.mode} k={s.mode}
+                    v={`${s.mean.toFixed(3)} ± ${s.sd.toFixed(3)}`}
+                    hint={`5–95% ${s.p05.toFixed(2)}–${s.p95.toFixed(2)} · ${num(s.n)} hours · ${num(s.n_skipped)} skipped`} />
+                ))}
+              </div>
+            )}
 
             <div className="mt-4 grid gap-5 lg:grid-cols-2">
               <div>
@@ -657,9 +694,13 @@ basis(n,h) = f( node history(n) , system state(h) , stack shape(h) , virtual dis
                'Verified directly on the full panel — within each hour MCE takes exactly one non-zero value. Not an assumption so much as a measured property.',
                'None material.'],
               ['One derate for the whole stack',
-               'A single δ scales all supply equally.',
+               'A single δ scales all the supply it applies to equally.',
                'Keeps the counterfactual clean and the parameter observable from market balance.',
                'Real unavailability is resource- and location-specific. A uniform scale mis-ranks which units are marginal, so the price can be right while the marginal unit is wrong.'],
+              ['Which bids the derate applies to',
+               'Default: physical supply only. Selectable: all supply (original), or all supply and virtual demand equally.',
+               'The derate is a physical quantity; a virtual bid is financial. Derating virtual supply but not virtual demand, as first built, biases virtuals toward net demand.',
+               'This choice sets the sign of the with/without-virtuals result on the sampled hours. Some virtual bids do fail to clear behind congestion on both sides, so no option is exact, and any single reported sign should be distrusted.'],
               ['δ is exogenous to the bid stack',
                'δ is held fixed when bids are removed in a counterfactual.',
                'δ stands for network limits and reserve obligations, which do not change because a virtual bid was or was not submitted.',

@@ -20,12 +20,14 @@ import sys, pathlib
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[1]))
 from config import DERIVED
 from db import connect
-from engine.clearing import clear
+from engine.clearing import (DEFAULT_DERATE_MODE, DERATE_MODES, clear, delta_column,
+                             mode_suffix)
 from engine.loader import load_month
 
 
-def sweep(con, deltas: pd.Series, owner_level: str = "sc") -> pathlib.Path:
-    out_dir = DERIVED / f"price_setter_{owner_level}_parts"
+def sweep(con, deltas: pd.Series, owner_level: str = "sc",
+          mode: str = DEFAULT_DERATE_MODE) -> pathlib.Path:
+    out_dir = DERIVED / f"price_setter_{owner_level}{mode_suffix(mode)}_parts"
     out_dir.mkdir(parents=True, exist_ok=True)
     for old in out_dir.glob("*.parquet"):
         old.unlink()
@@ -38,7 +40,7 @@ def sweep(con, deltas: pd.Series, owner_level: str = "sc") -> pathlib.Path:
             d = deltas.get(ts)
             if d is None or not np.isfinite(d):
                 continue
-            r = clear(st, delta=float(d))
+            r = clear(st, delta=float(d), mode=mode)
             if not r.marginal:
                 continue
             tot = sum(m["mw"] for m in r.marginal) or 1.0
@@ -62,11 +64,20 @@ if __name__ == "__main__":
     import argparse
     ap = argparse.ArgumentParser()
     ap.add_argument("--level", choices=["sc", "res"], default="sc")
+    ap.add_argument("--derate-mode", choices=DERATE_MODES, default=DEFAULT_DERATE_MODE)
     args = ap.parse_args()
+    mode, sfx = args.derate_mode, mode_suffix(args.derate_mode)
 
     con = connect(threads=4, memory="6GB")
-    deltas = pd.read_parquet(DERIVED / "features_hourly.parquet").set_index("ts_gmt")["delta"].dropna()
-    parts = sweep(con, deltas, args.level)
+    feats = pd.read_parquet(DERIVED / "features_hourly.parquet").set_index("ts_gmt")
+    col = delta_column(mode)
+    if col not in feats.columns:
+        raise SystemExit(f"features_hourly.parquet has no '{col}' column; rebuild it with "
+                         f"python src/models/build_features.py")
+    n_skip = int((feats[col].isna() & feats.actual_mce.notna()).sum())
+    print(f"derate mode {mode}: {n_skip} priced hours skipped (no valid derate)")
+    deltas = feats[col].dropna()
+    parts = sweep(con, deltas, args.level, mode)
     src = f"'{parts}/*.parquet'"
 
     # Per-bidder: how often marginal, at what prices, in what capacity.
@@ -82,7 +93,7 @@ if __name__ == "__main__":
                mode(res_type)                        as main_res_type
         from {src} group by owner order by weighted_hours desc
     """).df().set_index("owner")
-    agg.to_parquet(DERIVED / f"price_setter_{args.level}_agg.parquet")
+    agg.to_parquet(DERIVED / f"price_setter_{args.level}{sfx}_agg.parquet")
 
     # What kind of resource sets the price, and how often is the margin contested.
     by_type = con.execute(f"""
@@ -100,9 +111,10 @@ if __name__ == "__main__":
     side = con.execute(f"""
         select side, count(distinct ts_gmt) as hours from {src} group by 1
     """).df()
-    by_type.to_parquet(DERIVED / f"price_setter_{args.level}_bytype.parquet", index=False)
-    by_hour.to_parquet(DERIVED / f"price_setter_{args.level}_byhour.parquet", index=False)
-    contested.to_parquet(DERIVED / f"price_setter_{args.level}_contested.parquet", index=False)
+    by_type.to_parquet(DERIVED / f"price_setter_{args.level}{sfx}_bytype.parquet", index=False)
+    by_hour.to_parquet(DERIVED / f"price_setter_{args.level}{sfx}_byhour.parquet", index=False)
+    contested.to_parquet(DERIVED / f"price_setter_{args.level}{sfx}_contested.parquet",
+                         index=False)
 
     print(f"\n{len(agg):,} distinct price-setting bidders")
     print("\nwho sets the price, by resource class (share-weighted hours):")

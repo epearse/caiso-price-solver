@@ -16,7 +16,7 @@ import sys, pathlib
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[1]))
 from config import DERIVED, MODELS
 from db import connect
-from engine.clearing import clear
+from engine.clearing import DERATE_MODES, LEGACY_DERATE_MODE, clear, delta_column
 from engine.loader import load_month
 
 
@@ -101,9 +101,32 @@ def system_diagnostics(con) -> dict:
     )
 
 
+def derate_modes(feats: pd.DataFrame) -> list:
+    """Distribution of the fitted derate under each mode, and hours with none."""
+    priced = feats.dropna(subset=["actual_mce"])
+    out = []
+    for m in DERATE_MODES:
+        col = delta_column(m)
+        if col not in priced.columns:
+            continue
+        d = priced[col]
+        ok = d.dropna()
+        out.append(dict(mode=m, n=int(len(ok)), n_skipped=int(d.isna().sum()),
+                        mean=float(ok.mean()), sd=float(ok.std()),
+                        p05=float(ok.quantile(0.05)), p50=float(ok.median()),
+                        p95=float(ok.quantile(0.95)),
+                        min=float(ok.min()), max=float(ok.max())))
+    return out
+
+
 def derate_diagnostics(con) -> dict:
-    """The derate is the model's one fitted structural parameter - characterise it."""
-    f = pd.read_parquet(DERIVED / "features_hourly.parquet").dropna(subset=["delta"])
+    """The derate is the model's one fitted structural parameter - characterise it.
+
+    Everything here except `by_mode` describes the legacy `all_supply` derate, which
+    is the one the structural forecaster predicts (`train_system.FORECAST_DERATE_MODE`).
+    """
+    all_feats = pd.read_parquet(DERIVED / "features_hourly.parquet")
+    f = all_feats.dropna(subset=["delta"])
     f = f.sort_values("ts_gmt")
     d = f.delta.to_numpy(float)
 
@@ -121,6 +144,7 @@ def derate_diagnostics(con) -> dict:
             min=float(d.min()), max=float(d.max()),
         ),
         autocorr=dict(lag1=acf(d, 1), lag24=acf(d, 24), lag168=acf(d, 168)),
+        by_mode=derate_modes(all_feats),
         by_month=[dict(group=str(m), mean=float(s.delta.mean()), sd=float(s.delta.std()),
                        n=int(len(s))) for m, s in f.groupby("month")],
         by_hour=[dict(group=str(h), mean=float(s.delta.mean()), sd=float(s.delta.std()),
@@ -150,9 +174,11 @@ def derate_sensitivity(con, month: int = 11, n_hours: int = 120) -> dict:
         if ts not in deltas.index:
             continue
         st, d = stacks[ts], float(deltas.loc[ts])
-        base = clear(st, delta=d).price
+        # error propagation for the forecaster, so the forecaster's (legacy) mode
+        base = clear(st, delta=d, mode=LEGACY_DERATE_MODE).price
         for eps in (-0.05, -0.02, 0.02, 0.05):
-            rows.append(dict(eps=eps, dprice=clear(st, delta=d + eps).price - base))
+            rows.append(dict(eps=eps, dprice=clear(
+                st, delta=d + eps, mode=LEGACY_DERATE_MODE).price - base))
     df = pd.DataFrame(rows)
     return dict(
         n_hours=len(hrs),

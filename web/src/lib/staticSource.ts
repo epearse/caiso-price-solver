@@ -6,14 +6,18 @@
  * build time by VITE_DATA_MODE, so no component needs to know the difference.
  */
 import type { ClearResult, HourRow, Meta, ModelSpec, OwnerRow, PriceSetter,
-              Scenario as ApiScenario, CFVirtual, InfluenceRow, NodeRow } from './api';
-import { applyScenario, clear, curvePoints, emptyScenario } from './engine';
-import type { Stack } from './engine';
+              Scenario as ApiScenario, CFVirtual, CFModesSample, InfluenceRow,
+              NodeRow } from './api';
+import { applyScenario, clear, curvePoints, effectiveStack, emptyScenario, fitDelta,
+         DEFAULT_DERATE_MODE, LEGACY_DERATE_MODE } from './engine';
+import type { DerateMode, Stack } from './engine';
 
 const BASE = `${import.meta.env.BASE_URL}data`;
 
 interface HourFile {
   ts: string; delta: number; actual_mce: number | null;
+  /** One fitted derate per mode; absent in a bundle exported before the modes existed. */
+  deltas?: Partial<Record<DerateMode, number | null>>;
   iso_load: number; iso_imp: number; iso_exp: number;
   owners: string[]; owner_type: string[]; owner_virtual: boolean[];
   supply: { p: number[]; m: number[]; o: number[] };
@@ -45,6 +49,17 @@ function toStack(h: HourFile): Stack {
   };
 }
 
+/**
+ * The fitted derate for an hour in a mode. A current bundle carries it. An older
+ * bundle has only the legacy value, so the other modes are fitted here from the same
+ * stack and realised price — the same formula `fit_delta` uses in Python.
+ */
+function hourDelta(h: HourFile, stack: Stack, mode: DerateMode): number {
+  if (h.deltas) return h.deltas[mode] ?? NaN;
+  if (mode === LEGACY_DERATE_MODE) return h.delta;
+  return h.actual_mce === null ? NaN : fitDelta(stack, h.actual_mce, mode);
+}
+
 async function hourFile(ts: string): Promise<HourFile> {
   const idx = await load<IndexFile>('index.json');
   const row = idx.hours.find((h) => h.ts === ts);
@@ -56,6 +71,7 @@ export const staticSource = {
   meta: () => load<Meta>('meta.json'),
   modelSpec: () => load<ModelSpec>('modelspec.json'),
   cfVirtual: () => load<CFVirtual>('cf_virtual.json'),
+  cfModesSample: () => load<CFModesSample>('cf_modes_sample.json'),
   validation: () => load<{ system: any[] }>('validation.json'),
   influence: (level: string) => load<InfluenceRow[]>(`influence_${level}.json`),
   priceSetter: (level: string) => load<PriceSetter>(`pricesetter_${level}.json`),
@@ -88,10 +104,17 @@ export const staticSource = {
       supplyPriceShift: sc.supply_price_shift, demandPriceShift: sc.demand_price_shift,
       supplyMwScale: sc.supply_mw_scale, demandMwScale: sc.demand_mw_scale,
     };
-    const delta = sc.delta_override ?? h.delta;
-    const base = clear(stack, delta);
+    const mode = sc.derate_mode ?? DEFAULT_DERATE_MODE;
+    const delta = sc.delta_override ?? hourDelta(h, stack, mode);
+    if (!Number.isFinite(delta)) {
+      throw new Error(`no valid derate for ${ts} in mode ${mode}; pick another derate treatment`);
+    }
+    const base = clear(stack, delta, mode);
     const scenStack = applyScenario(stack, scen);
-    const scenRes = clear(scenStack, delta);
+    const scenRes = clear(scenStack, delta, mode);
+    // plotted as the engine sees them: MW already scaled by the derate in this mode
+    const effBase = effectiveStack(stack, delta, mode);
+    const effScen = effectiveStack(scenStack, delta, mode);
 
     // Basis is precomputed for baseline and no-virtuals. Any other edit shifts MCE
     // and holds basis fixed — stated on the page rather than passed off as exact.
@@ -118,7 +141,7 @@ export const staticSource = {
     const isV = (o: number) => h.owner_virtual[o];
 
     return {
-      ts, delta, actual_mce: h.actual_mce,
+      ts, delta, derate_mode: mode, actual_mce: h.actual_mce,
       base: { price: base.price, quantity: base.quantity, binding: base.binding },
       scenario: { price: scenRes.price, quantity: scenRes.quantity, binding: scenRes.binding },
       delta_price: scenRes.price - base.price,
@@ -130,9 +153,10 @@ export const staticSource = {
       },
       system: { iso_load: h.iso_load, iso_imp: h.iso_imp, iso_exp: h.iso_exp },
       curves: {
-        base: { supply: curvePoints(h.supply, true), demand: curvePoints(h.demand, false) },
-        scenario: { supply: curvePoints(scenStack.supply, true),
-                    demand: curvePoints(scenStack.demand, false) },
+        base: { supply: curvePoints(effBase.supply, true),
+                demand: curvePoints(effBase.demand, false) },
+        scenario: { supply: curvePoints(effScen.supply, true),
+                    demand: curvePoints(effScen.demand, false) },
       },
       nodes: nodeRows,
       node_summary: {

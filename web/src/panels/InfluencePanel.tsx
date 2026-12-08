@@ -1,12 +1,13 @@
 import { useEffect, useState } from 'react';
 import { api } from '../lib/api';
-import type { InfluenceRow } from '../lib/api';
+import type { InfluenceRow, Meta } from '../lib/api';
+import { DerateNote } from '../lib/derate';
 import { usd, signedUsd, num } from '../lib/format';
 import { Card, Spinner, Legend } from '../components/ui';
 
 type Level = 'sc' | 'res';
 
-export function InfluencePanel() {
+export function InfluencePanel({ meta }: { meta: Meta | null }) {
   const [level, setLevel] = useState<Level>('sc');
   const [rows, setRows] = useState<InfluenceRow[] | null>(null);
   const [err, setErr] = useState<string | null>(null);
@@ -20,6 +21,7 @@ export function InfluencePanel() {
 
   return (
     <div className="space-y-5">
+      <DerateNote meta={meta} analysis={`influence_${level}`} />
       <Card
         title="Which bidders move the price most"
         subtitle="Each bidder's entire submission is removed and the market re-cleared, hour by hour. The price change is their marginal influence."

@@ -16,7 +16,7 @@ import sys, pathlib
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[1]))
 from config import DERIVED
 from db import connect
-from engine.clearing import clear
+from engine.clearing import DERATE_MODES, clear, delta_column, fit_delta
 from engine.loader import load_month
 
 # Prices at which the supply and demand curves are sampled. These give the models
@@ -74,12 +74,15 @@ def build(con) -> pd.DataFrame:
             if ts in mce.index:
                 actual = float(mce.loc[ts])
                 rec["actual_mce"] = actual
-                s_at = float(stack.supply_mw[stack.supply_price <= actual].sum())
-                d_at = float(stack.demand_mw[stack.demand_price >= actual].sum())
-                rec["delta"] = d_at / s_at if s_at > 0 else np.nan
+                # One fitted derate per mode. `delta` is the legacy all_supply value;
+                # every one of these is derived from the realised price and must stay
+                # out of model inputs (see DELTA_COLUMNS).
+                for mode in DERATE_MODES:
+                    rec[delta_column(mode)] = fit_delta(stack, actual, mode)
             else:
                 rec["actual_mce"] = np.nan
-                rec["delta"] = np.nan
+                for mode in DERATE_MODES:
+                    rec[delta_column(mode)] = np.nan
 
             if ts in sysd.index:
                 rec.update({k: float(v) for k, v in sysd.loc[ts].items()
@@ -109,6 +112,9 @@ if __name__ == "__main__":
     print(f"hours with actual MCE: {len(ok):,}")
     print(f"raw_lambda vs actual_mce : corr {ok.raw_lambda.corr(ok.actual_mce):.4f}  "
           f"MAE {(ok.raw_lambda - ok.actual_mce).abs().mean():.2f}")
-    print(f"delta: mean {ok.delta.mean():.3f}  sd {ok.delta.std():.3f}")
+    for mode in DERATE_MODES:
+        d = ok[delta_column(mode)]
+        print(f"delta[{mode}]: mean {d.mean():.3f}  sd {d.std():.3f}  "
+              f"hours skipped (no valid derate) {int(d.isna().sum())}")
     print(f"virtuals shift raw lambda by: mean {(ok.raw_lambda - ok.raw_lambda_novirt).mean():+.2f} "
           f"$/MWh  (sd {(ok.raw_lambda - ok.raw_lambda_novirt).std():.2f})")

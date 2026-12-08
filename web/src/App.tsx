@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { api, emptyScenario, IS_STATIC } from './lib/api';
-import type { ClearResult, HourRow, Meta, OwnerRow, Scenario } from './lib/api';
+import { api, emptyScenario, IS_STATIC, DEFAULT_DERATE_MODE } from './lib/api';
+import type { ClearResult, DerateMode, HourRow, Meta, OwnerRow, Scenario } from './lib/api';
+import { DERATE_LABEL, DERATE_HINT } from './lib/derate';
 import { usd, signedUsd, mw, num, pct, toCaiso, MONTHS } from './lib/format';
 import { Card, Stat, Toggle, Slider, Spinner, Tabs, ThemeToggle } from './components/ui';
 import { CurveChart } from './components/CurveChart';
@@ -20,6 +21,8 @@ export default function App() {
   const [hours, setHours] = useState<HourRow[]>([]);
   const [ts, setTs] = useState<string | null>(null);
   const [scenario, setScenario] = useState<Scenario>(emptyScenario);
+  // Not part of the scenario: base and scenario are always cleared in the same mode.
+  const [derateMode, setDerateMode] = useState<DerateMode>(DEFAULT_DERATE_MODE);
   const [result, setResult] = useState<ClearResult | null>(null);
   const [owners, setOwners] = useState<OwnerRow[]>([]);
   const [busy, setBusy] = useState(false);
@@ -36,14 +39,14 @@ export default function App() {
     }).catch((e) => setErr(String(e)));
   }, [month]);
 
-  const run = useCallback(async (t: string, sc: Scenario) => {
+  const run = useCallback(async (t: string, sc: Scenario, mode: DerateMode) => {
     setBusy(true); setErr(null);
-    try { setResult(await api.clear(t, sc)); }
+    try { setResult(await api.clear(t, { ...sc, derate_mode: mode })); }
     catch (e) { setErr(String(e)); }
     finally { setBusy(false); }
   }, []);
 
-  useEffect(() => { if (ts) run(ts, scenario); }, [ts, scenario, run]);
+  useEffect(() => { if (ts) run(ts, scenario, derateMode); }, [ts, scenario, derateMode, run]);
   useEffect(() => { if (ts) api.owners(ts).then(setOwners).catch(() => setOwners([])); }, [ts]);
 
   const label = ts ? toCaiso(ts).label : '';
@@ -146,6 +149,26 @@ export default function App() {
                   onChange={(v) => setScenario({ ...scenario, demand_mw_scale: v })} />
               </Card>
 
+              <Card title="Derate treatment"
+                subtitle="Which bids the availability derate scales. A modelling choice — and withholding virtuals can change sign with it.">
+                <select value={derateMode}
+                  onChange={(e) => setDerateMode(e.target.value as DerateMode)}
+                  className="w-full rounded-md border border-[var(--border-2)] bg-[var(--surface-2)] px-2.5 py-2 text-[12px] text-[var(--text-primary)]">
+                  {(Object.keys(DERATE_LABEL) as DerateMode[]).map((m) => (
+                    <option key={m} value={m}>{DERATE_LABEL[m]}</option>
+                  ))}
+                </select>
+                <p className="mt-2 text-[10.5px] leading-snug text-[var(--text-muted)]">
+                  {DERATE_HINT[derateMode]}
+                </p>
+                {result && result.derate_mode !== derateMode && (
+                  <p className="mt-2 text-[10.5px] leading-snug text-[var(--crit)]">
+                    No fitted derate for this hour in that treatment — cleared
+                    as “{DERATE_LABEL[result.derate_mode]}” with a forecast derate instead.
+                  </p>
+                )}
+              </Card>
+
               <Card title="Withhold a bidder"
                 subtitle="Anonymised IDs. V-prefix marks a virtual-bid pseudo-SC.">
                 <div className="max-h-64 space-y-0.5 overflow-y-auto pr-1">
@@ -203,7 +226,8 @@ export default function App() {
                   <CurveChart base={result.curves.base} scenario={result.curves.scenario}
                     clearPrice={result.base.price} clearQty={result.base.quantity}
                     scenarioPrice={result.scenario.price} scenarioQty={result.scenario.quantity}
-                    delta={result.delta} showScenario={changed} />
+                    delta={result.delta} mode={result.derate_mode ?? derateMode}
+                    showScenario={changed} />
                 ) : <Spinner label="clearing…" />}
               </Card>
 
@@ -239,7 +263,7 @@ export default function App() {
                     <Stat label="Imports" value={mw(result.system.iso_imp)} />
                     <Stat label="Exports" value={mw(result.system.iso_exp)} />
                     <Stat label="Availability derate" value={`×${result.delta.toFixed(3)}`}
-                      sub="deliverable share of offers" />
+                      sub={DERATE_LABEL[result.derate_mode ?? derateMode]} />
                   </div>
                 </Card>
               )}
@@ -248,8 +272,8 @@ export default function App() {
         )}
 
         {tab === 'counterfactual' && <CounterfactualPanel />}
-        {tab === 'setter' && <PriceSetterPanel />}
-        {tab === 'influence' && <InfluencePanel />}
+        {tab === 'setter' && <PriceSetterPanel meta={meta} />}
+        {tab === 'influence' && <InfluencePanel meta={meta} />}
         {tab === 'validation' && <ValidationPanel meta={meta} />}
         {tab === 'spec' && <ModelSpecPanel />}
       </main>

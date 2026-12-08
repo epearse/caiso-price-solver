@@ -9,12 +9,83 @@ happened.
 
 It exists to answer two questions:
 
-1. **What do virtual bids do to prices?** Across 2025 they raised the day-ahead system
-   energy price by **+$1.42/MWh** on average (median +$0.40), moving it in 98.5% of hours.
+1. **What do virtual bids do to prices?** They move the modelled day-ahead system energy
+   price in almost every hour, but **the direction depends on one modelling choice** — how
+   the availability derate is applied to virtual bids. As first built the model said they
+   raised it by $1.42/MWh; treating virtual supply and demand alike, they lower it by
+   $1.6–2.6/MWh. See
+   [What virtual bids do to the price](#what-virtual-bids-do-to-the-price).
 2. **Which bidders move prices most?** Each anonymised bidder is removed and the market
    re-cleared, hour by hour, giving a signed price impact per bidder.
 
 Both are answered by *re-clearing the market*, not by ablating a regression feature.
+
+What this project does **not** answer is whether virtual bidding lowers the cost of
+procurement. It measures a change in the day-ahead system energy price; it has no
+real-time prices, no uplift and no congestion costs. See [Limitations](#limitations).
+
+## What virtual bids do to the price
+
+Every hour is cleared twice — full stack, then with all convergence bids removed — holding
+the availability derate δ fixed. The result turns on what δ is allowed to scale.
+
+δ stands for physical capacity that is offered but undeliverable (see below). That does not
+describe a financial bid. As first built, the engine nevertheless multiplied the *whole*
+supply curve by δ ≈ 0.70, virtual supply included, and left the demand curve — virtual
+demand included — alone. So 100 MW of virtual supply counted as about 70 MW while 100 MW of
+virtual demand counted as 100 MW: a trader with equal buy and sell volume looked like a net
+buyer, and removing virtuals mechanically lowered the modelled price. Three treatments are
+now implemented:
+
+| Mode | δ scales | δ fitted at the realised price p* as |
+|---|---|---|
+| `all_supply` (original) | all supply, incl. virtual | `demand / supply` |
+| `physical_only` (**default**) | physical supply only | `(demand − virt_supply) / phys_supply` |
+| `symmetric` | all supply and virtual demand | `phys_demand / (supply − virt_demand)` |
+
+Over the **full year** (8,734 priced hours of 2025, no hours skipped in any mode):
+
+| Mode | Mean, unweighted | Median | Load-weighted mean | Hours price raised | Annual effect | Net virtual position as modelled |
+|---|---:|---:|---:|---:|---:|---:|
+| `all_supply` | +$1.42 | +$0.40 | +$1.37 | 55.5% | +$277M | 626 MW net **demand** |
+| `physical_only` | −$2.62 | −$2.65 | −$2.64 | 17.7% | −$534M | 1,097 MW net supply |
+| `symmetric` | −$1.61 | −$1.71 | −$1.63 | 17.6% | −$328M | 694 MW net supply |
+
+**The sign flips over the full year, not just on a sample.** Under the original treatment
+virtual bids appear to raise the day-ahead system energy price; under either treatment
+that weights virtual supply and virtual demand equally they lower it, in about 82% of
+hours and in every calendar month under `physical_only`. The two even-handed treatments
+agree on the sign in 99.8% of hours and differ only in size.
+
+The mechanism is the net position. Undiscounted, virtual bids priced at or beyond the
+realised price are a net *supply* of 1,097 MW on average, and net supply in 81.7% of hours.
+Derating virtual supply but not virtual demand turns that into 626 MW of net demand.
+
+All three modes reproduce the published price in the with-virtuals case identically
+(median miss 3&cent;, 99th percentile 23&cent;, worst 75&cent;). `all_supply` reproduces the
+originally published overall figures exactly (mean 1.4183, median 0.40, n 8,734).
+
+How to read this:
+
+- **"Annual effect" is price change × ISO load, summed over the year — the day-ahead
+  energy cost effect, system price only. It is not a procurement cost and not a saving to
+  load.** It excludes real-time settlement, uplift and congestion; commitment is frozen;
+  and load's net exposure to the day-ahead price is far smaller than gross load.
+- "Priced at or beyond the realised price" uses the *system* energy price. Real virtual
+  bids clear against nodal prices, so this approximates cleared volume.
+- `physical_only` is the default because it is the least arbitrary, not because it is
+  right. Some virtual bids do fail to clear behind congestion, on both sides, and without
+  a network model no single scalar is exact. The direction is robust to treating the two
+  virtual sides alike; the magnitude is not, and ranges from −$1.6 to −$2.6/MWh here.
+- The 120 exported hours give the same picture with different magnitudes (+$3.14 / −$1.53
+  / −$0.91): `python src/analysis/derate_sample.py`.
+
+The load-weighted mean weights each hour by `iso_load`; the unweighted mean counts a
+3 a.m. hour the same as a 6 p.m. peak. A full-year run also reports
+`delta_price × iso_load` summed over the year. That figure is the **day-ahead energy cost
+effect, system price only** — not a procurement cost.
+
+To reproduce the table: `python src/analysis/derate_sample.py` (reads only the bundle).
 
 ## Anonymity
 
@@ -61,7 +132,14 @@ held for ancillary services, or uncommitted. One scalar per hour carries all of 
 δ = demand(p*) / supply(p*)     evaluated at the realised price p*
 ```
 
-Measured over 2025 it is remarkably stable: **δ = 0.70 ± 0.08** (5–95%: 0.59–0.85). For
+That is the original `all_supply` form, which scales every supply block. Which blocks δ
+scales is selectable (`all_supply`, `physical_only`, `symmetric` — see above); each mode
+has its own balance condition and its own fitted δ, all defined in one place,
+`engine.clearing.fit_delta`. The counterfactuals default to `physical_only`. The
+price-forecasting model and the validation tables below use `all_supply`, where δ is only
+a calibration scalar and the published numbers were produced.
+
+Measured over 2025 the `all_supply` δ is remarkably stable: **δ = 0.70 ± 0.08** (5–95%: 0.59–0.85). For
 prediction it is forecast from observables; for historical counterfactuals it is held at
 its implied value, so the unmodified case lands on CAISO's published price to
 within bid-price granularity — median 2&cent;, worst 25&cent; over 120 sampled hours — and
@@ -78,9 +156,9 @@ split would leak, since adjacent hours are highly correlated.
 
 | Model | MAE $/MWh | RMSE | R² |
 |---|---:|---:|---:|
-| **Structural (merit-order + derate)** | **2.70** | 3.40 | **0.935** |
-| Structural + ML residual | 2.93 | 3.75 | 0.921 |
-| Pure ML (no engine) | 3.10 | 3.91 | 0.914 |
+| **Structural (merit-order + derate)** | **2.74** | 3.45 | **0.933** |
+| Structural + ML residual | 3.07 | 3.88 | 0.916 |
+| Pure ML (no engine) | 3.12 | 3.93 | 0.913 |
 | Persistence (yesterday, same hour) | 5.05 | 7.14 | 0.714 |
 | Raw engine, uncalibrated | 14.73 | 15.38 | −0.326 |
 
@@ -93,14 +171,14 @@ causal within the model.
 
 | Target | MAE $/MWh | RMSE | R² |
 |---|---:|---:|---:|
-| Full LMP: structural MCE + ML basis | 3.74 | 7.32 | 0.747 |
-| Full LMP: perfect MCE + ML basis *(ceiling)* | 2.08 | 6.54 | 0.797 |
-| Full LMP: structural MCE only, no basis | 4.29 | 8.63 | 0.648 |
-| Basis alone: LightGBM | 2.08 | 6.54 | 0.320 |
+| Full LMP: structural MCE + ML basis | 3.75 | 7.33 | 0.746 |
+| Full LMP: perfect MCE + ML basis *(ceiling)* | 2.04 | 6.51 | 0.799 |
+| Full LMP: structural MCE only, no basis | 4.29 | 8.64 | 0.647 |
+| Basis alone: LightGBM | 2.04 | 6.51 | 0.326 |
 | Basis alone: per-node mean *(baseline)* | 2.57 | 7.02 | 0.222 |
 
 Congestion is genuinely hard: MCC is exactly zero 78% of the time and above $20 in only
-1.2% of node-hours. With no network topology in the model, an R² of 0.32 on the basis is
+1.2% of node-hours. With no network topology in the model, an R² of 0.33 on the basis is
 about what the data supports — but it still beats a per-node fixed effect by a wide margin.
 
 ## The app
@@ -109,8 +187,8 @@ Five tabs, at `http://localhost:5180`:
 
 | Tab | What it does |
 |---|---|
-| **Solver** | Pick an hour, edit the bid stack (withhold virtuals, withhold a bidder, shift offers, scale volumes), watch the market re-clear. Nodal prices land on a map of California — model, actual, or signed error. |
-| **Virtual bids** | The full-year with/without-virtuals counterfactual. |
+| **Solver** | Pick an hour, edit the bid stack (withhold virtuals, withhold a bidder, shift offers, scale volumes), choose the derate treatment, watch the market re-clear. Nodal prices land on a map of California — model, actual, or signed error. |
+| **Virtual bids** | The with/without-virtuals counterfactual under all three derate treatments, with unweighted and load-weighted means. |
 | **Price setters** | Who is *marginal* — whose block sits exactly at the clearing price — and how that differs from who is pivotal. |
 | **Bidder influence** | Leave-one-out price impact per anonymised bidder, at SC and resource level. |
 | **Validation** | Held-out accuracy for all five models, plus predicted-vs-actual over the test period. |
@@ -147,7 +225,17 @@ silent browser/server disagreement, each producing plausible-but-different price
    resolved by summation order. A tie means the market clears, so both engines now
    admit it explicitly with the same tolerance.
 
+The check is a script, and it covers every derate mode and a set of scenario edits on
+every exported hour: `python src/verify_engine_port.py`. Prices must be identical, not
+close. Run it after any change to either engine and before publishing a re-exported bundle.
+
 To rebuild the bundle: `python src/export_static.py` (writes `web/public/data/`).
+
+> The committed bundle is only partly current. `cf_virtual.json` is the full-year
+> three-mode result. The hour files predate the derate modes and carry only the
+> `all_supply` δ, so the browser fits the other two itself from the same stack; the price
+> setter and bidder influence tabs are still `all_supply` results and say so.
+> `cf_modes_sample.json` is the three-mode check on the 120 hours.
 
 ## Running it
 
@@ -167,9 +255,14 @@ brew install libomp                     # LightGBM needs OpenMP on macOS
 ./.venv/bin/python src/models/build_nodal.py
 
 # analysis
-./.venv/bin/python src/analysis/counterfactual.py --what virtual
-./.venv/bin/python src/analysis/counterfactual.py --what sc
+./.venv/bin/python src/analysis/counterfactual.py --what virtual      # all three derate modes
+./.venv/bin/python src/analysis/counterfactual.py --what sc           # --derate-mode, default physical_only
 ./.venv/bin/python src/analysis/counterfactual.py --what res --stride 6
+./.venv/bin/python src/analysis/price_setter.py --level sc            # likewise
+
+# checks that need only the committed bundle
+./.venv/bin/python -m pytest tests
+./.venv/bin/python src/verify_engine_port.py     # Python vs TypeScript engine (needs `npm ci` in web/)
 
 # serve
 ./.venv/bin/python -m uvicorn src.api.main:app --port 8000   # API
@@ -181,10 +274,25 @@ cd web && npm install && npm run dev                          # UI on :5180
 
 Raw inputs are read from `$CAISO_DATA` (default: `../caiso-bidding-app/caiso-data`).
 
+`build_features.py` writes one fitted δ per mode (`delta`, `delta_physical_only`,
+`delta_symmetric`), so a `features_hourly.parquet` built before the modes existed must be
+rebuilt before the counterfactuals will run. The virtual counterfactual prints, per mode:
+unweighted mean, median, load-weighted mean, share of hours positive, the annual dollar
+effect, hours skipped (no valid δ), breakdowns by month and hour of day, and the mean net
+virtual position before and after the derate. `--derate-mode all_supply` keeps the original
+file names, so the published numbers stay reproducible; other modes write suffixed tables
+(`influence_sc_physical_only_agg.parquet`).
+
 ## Who sets the price, and who moves it
 
 These are different questions and the data separates them sharply. A bidder is **marginal**
 when their block sits exactly at the clearing price; **pivotal** when removing them moves it.
+
+> Everything in this section was computed under the original `all_supply` derate and has
+> not been rerun. Who is *marginal* barely depends on the treatment, since every mode
+> clears back onto the published price. Who is *pivotal* does: withholding a virtual bidder
+> under `all_supply` removes its supply at about 70% weight and its demand at full weight,
+> so the sign and size of each virtual bidder's impact below should not be relied on.
 
 By resource class, share-weighted over 8,734 hours:
 
@@ -237,6 +345,20 @@ unnormalised silently misaligns the tables by eight hours.
 
 ## Limitations
 
+- **The price effect of virtual bids depends on the derate treatment.** The originally
+  reported +$1.42/MWh comes from discounting virtual supply but not virtual demand; with
+  the two sides treated alike the full-year effect is negative (above). The size remains
+  treatment-dependent.
+- **No procurement cost.** What is measured is the day-ahead *system energy price*, and,
+  weighted by ISO load, a day-ahead energy cost effect. There are no real-time prices
+  (15-minute FMM, which is what virtual bids settle against, or 5-minute RTD), no uplift
+  (bid cost recovery, residual unit commitment), no congestion costs and no virtual-bidder
+  profits anywhere in this repository. Total cost to load — day-ahead purchases plus
+  real-time imbalance plus uplift, per MWh served — is the quantity that would answer
+  "does virtual bidding lower procurement cost", and it cannot be computed here.
+- **Commitment is frozen.** δ is held fixed in every counterfactual, so neither the claimed
+  benefit of virtual bidding (better commitment) nor the claimed harm (extra commitment
+  bought back through uplift) can appear.
 - **No network model.** The engine has no topology, PTDFs or constraints, so the
   counterfactuals are rigorous for the *system* energy price only. Nodal congestion
   effects reach the answer through the statistical basis model, not through structure.
@@ -260,7 +382,9 @@ src/
 ├── ingest/              raw parquet -> derived tables
 ├── engine/              merit-order clearing + derate calibration
 ├── models/              feature build, system models, nodal basis model
-├── analysis/            counterfactuals and leave-one-out influence
-└── api/                 FastAPI service
+├── analysis/            counterfactuals, leave-one-out influence, per-mode summaries
+├── api/                 FastAPI service
+└── verify_engine_port.py  Python vs TypeScript engine, every exported hour and mode
+tests/                   derate modes, cost weighting, port parity (bundle only)
 web/                     React + TypeScript UI
 ```

@@ -1,5 +1,5 @@
 import { useMemo, useRef, useState } from 'react';
-import type { CurvePoint } from '../lib/api';
+import type { CurvePoint, DerateMode } from '../lib/api';
 import { usd, num } from '../lib/format';
 import { Legend } from './ui';
 
@@ -11,31 +11,37 @@ interface Props {
   scenarioPrice?: number;
   scenarioQty?: number;
   delta: number;
+  mode: DerateMode;
   showScenario: boolean;
 }
+
+const SUPPLY_LABEL: Record<DerateMode, string> = {
+  all_supply: 'Supply (all derated',
+  physical_only: 'Supply (physical derated',
+  symmetric: 'Supply (all derated',
+};
 
 const PAD = { l: 56, r: 18, t: 18, b: 34 };
 
 /**
  * Aggregate supply and demand curves with the clearing point.
  *
- * The supply curve is scaled by the availability derate before plotting, because
- * that is the curve the market actually clears against - drawing the raw offer
- * curve would put the intersection somewhere the price never was.
+ * The curves arrive already scaled by the availability derate, in whichever derate
+ * mode is active, because that is what the market actually clears against - drawing
+ * the raw offer curve would put the intersection somewhere the price never was.
+ * Which blocks are scaled depends on the mode, so it is done where the blocks are
+ * known (the engine), not here.
  */
 export function CurveChart({ base, scenario, clearPrice, clearQty, scenarioPrice,
-                             scenarioQty, delta, showScenario }: Props) {
+                             scenarioQty, delta, mode, showScenario }: Props) {
   const [hover, setHover] = useState<number | null>(null);
   const ref = useRef<SVGSVGElement>(null);
   const W = 760, H = 320;
 
   const { xMax, yMin, yMax, paths } = useMemo(() => {
-    const scale = (pts: CurvePoint[], isSupply: boolean) =>
-      pts.map((p) => ({ price: p.price, mw: isSupply ? p.mw * delta : p.mw }));
-
-    const bs = scale(base.supply, true), bd = scale(base.demand, false);
-    const ss = scenario ? scale(scenario.supply, true) : [];
-    const sd = scenario ? scale(scenario.demand, false) : [];
+    const bs = base.supply, bd = base.demand;
+    const ss = scenario ? scenario.supply : [];
+    const sd = scenario ? scenario.demand : [];
 
     const focus = Math.max(clearQty, scenarioQty ?? 0);
     const xMax = Math.max(focus * 1.55, 1000);
@@ -46,7 +52,7 @@ export function CurveChart({ base, scenario, clearPrice, clearQty, scenarioPrice
       xMax, yMin: Math.max(-160, lo), yMax: Math.min(1010, hi),
       paths: { bs, bd, ss, sd },
     };
-  }, [base, scenario, clearPrice, clearQty, scenarioPrice, scenarioQty, delta]);
+  }, [base, scenario, clearPrice, clearQty, scenarioPrice, scenarioQty]);
 
   const px = (mw: number) => PAD.l + (mw / xMax) * (W - PAD.l - PAD.r);
   const py = (p: number) => PAD.t + (1 - (p - yMin) / (yMax - yMin)) * (H - PAD.t - PAD.b);
@@ -130,8 +136,9 @@ export function CurveChart({ base, scenario, clearPrice, clearQty, scenarioPrice
 
       <div className="mt-2 flex flex-wrap items-center justify-between gap-3">
         <Legend items={[
-          { color: 'var(--series-1)', label: `Supply (derated ×${delta.toFixed(2)})` },
-          { color: 'var(--series-2)', label: 'Demand' },
+          { color: 'var(--series-1)', label: `${SUPPLY_LABEL[mode]} ×${delta.toFixed(2)})` },
+          { color: 'var(--series-2)',
+            label: mode === 'symmetric' ? `Demand (virtual derated ×${delta.toFixed(2)})` : 'Demand' },
           ...(showScenario ? [{ color: 'var(--series-1)', label: 'Scenario', dash: true }] : []),
         ]} />
         <div className="tabular text-[11px] text-[var(--text-secondary)]">

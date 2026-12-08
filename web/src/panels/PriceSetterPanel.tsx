@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react';
 import { AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from 'recharts';
 import { api } from '../lib/api';
-import type { PriceSetter } from '../lib/api';
+import type { Meta, PriceSetter } from '../lib/api';
+import { DerateNote } from '../lib/derate';
 import { usd, num, pct } from '../lib/format';
 import { Card, Stat, Spinner, Legend } from '../components/ui';
 
@@ -16,7 +17,7 @@ const CLASS_ORDER = ['GENERATOR', 'INTERTIE', 'LOAD', 'VIRTUAL'];
 
 const axis = { stroke: 'var(--border-2)', tick: { fill: 'var(--text-muted)', fontSize: 11 } };
 
-export function PriceSetterPanel() {
+export function PriceSetterPanel({ meta }: { meta: Meta | null }) {
   const [level, setLevel] = useState<'sc' | 'res'>('res');
   const idLabel = level === 'sc' ? 'Scheduling coordinator' : 'Resource bid ID';
   const [d, setD] = useState<PriceSetter | null>(null);
@@ -65,6 +66,7 @@ export function PriceSetterPanel() {
 
   return (
     <div className="space-y-5">
+      <DerateNote meta={meta} analysis={`pricesetter_${level}`} />
       <Card title="Who sets the price"
         subtitle={level === 'sc'
           ? 'The marginal unit — the block sitting exactly at the clearing price. Grouped by scheduling coordinator, so each ID is a whole portfolio.'

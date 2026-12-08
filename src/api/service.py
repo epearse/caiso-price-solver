@@ -19,7 +19,8 @@ import sys, pathlib
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[1]))
 from config import DERIVED, MODELS
 from db import connect
-from engine.clearing import clear, Stack
+from engine.clearing import (DEFAULT_DERATE_MODE, DERATE_MODES, LEGACY_DERATE_MODE, Stack,
+                             check_mode, clear, delta_column, effective_stack)
 from engine.loader import load_hour
 from api.featuredocs import FAMILIES, describe
 
@@ -80,6 +81,7 @@ class Scenario:
     supply_mw_scale: float = 1.0
     demand_mw_scale: float = 1.0
     delta_override: object = None
+    derate_mode: str = DEFAULT_DERATE_MODE
 
 
 def apply_scenario(stack: Stack, sc: Scenario) -> Stack:
@@ -95,6 +97,7 @@ def apply_scenario(stack: Stack, sc: Scenario) -> Stack:
         demand_price=st.demand_price + sc.demand_price_shift,
         supply_owner=st.supply_owner, demand_owner=st.demand_owner,
         supply_virtual=st.supply_virtual, demand_virtual=st.demand_virtual,
+        supply_type=st.supply_type, demand_type=st.demand_type,
     )
 
 
@@ -170,15 +173,21 @@ def run_hour(ts_iso: str, sc: Scenario) -> dict:
     base_stack = hour_stack(ts_iso)
     scen_stack = apply_scenario(base_stack, sc)
 
+    mode = check_mode(sc.derate_mode)
     delta = sc.delta_override
     if delta is None:
-        delta = float(row["delta"]) if np.isfinite(row.get("delta", np.nan)) else None
+        fitted = row.get(delta_column(mode), np.nan)
+        delta = float(fitted) if np.isfinite(fitted) else None
     if delta is None:
+        # No fitted derate (no published price, or none valid in this mode): fall
+        # back to the forecast one. The forecaster is trained on the legacy derate,
+        # so it is only meaningful cleared in that mode - reported back as such.
+        mode = LEGACY_DERATE_MODE
         dm = a["delta_model"]
         delta = float(np.clip(dm.predict(row[dm.feature_name()].to_frame().T)[0], 0.3, 1.2))
 
-    base = clear(base_stack, delta=delta)
-    scen = clear(scen_stack, delta=delta)
+    base = clear(base_stack, delta=delta, mode=mode)
+    scen = clear(scen_stack, delta=delta, mode=mode)
 
     vscale = 0.0 if sc.remove_virtuals else 1.0
     nodes_scen = price_nodes(ts, scen.price, vscale)
@@ -192,6 +201,7 @@ def run_hour(ts_iso: str, sc: Scenario) -> dict:
     return dict(
         ts=ts_iso,
         delta=delta,
+        derate_mode=mode,
         actual_mce=float(row["actual_mce"]) if np.isfinite(row.get("actual_mce", np.nan)) else None,
         base=dict(price=base.price, quantity=base.quantity, binding=base.binding),
         scenario=dict(price=scen.price, quantity=scen.quantity, binding=scen.binding),
@@ -211,7 +221,10 @@ def run_hour(ts_iso: str, sc: Scenario) -> dict:
             iso_imp=float(row.get("iso_imp", np.nan)),
             iso_exp=float(row.get("iso_exp", np.nan)),
         ),
-        curves=dict(base=curve_points(base_stack), scenario=curve_points(scen_stack)),
+        # curves are plotted as the engine sees them: MW already scaled by the derate
+        # in the active mode, so supply and demand cross at the clearing price
+        curves=dict(base=curve_points(effective_stack(base_stack, delta, mode)),
+                    scenario=curve_points(effective_stack(scen_stack, delta, mode))),
         nodes=merged,
     )
 
@@ -266,6 +279,16 @@ def _model_spec() -> dict:
     feats = a["features"]
     ok = feats.dropna(subset=["actual_mce", "delta"])
 
+    def derate_stats(mode: str):
+        col = delta_column(mode)
+        if col not in feats.columns:
+            return None
+        priced = feats.dropna(subset=["actual_mce"])
+        d = priced[col].dropna()
+        return dict(mode=mode, mean=float(d.mean()), sd=float(d.std()),
+                    p05=float(d.quantile(0.05)), p95=float(d.quantile(0.95)),
+                    n=int(len(d)), n_skipped=int(len(priced) - len(d)))
+
     return dict(
         data=dict(
             bid_blocks=rows("bids_hourly.parquet"),
@@ -280,6 +303,10 @@ def _model_spec() -> dict:
             mean=float(ok.delta.mean()), sd=float(ok.delta.std()),
             p05=float(ok.delta.quantile(0.05)), p95=float(ok.delta.quantile(0.95)),
             min=float(ok.delta.min()), max=float(ok.delta.max()),
+        ),
+        derate_modes=dict(
+            default=DEFAULT_DERATE_MODE, forecast=LEGACY_DERATE_MODE,
+            stats=[s for s in map(derate_stats, DERATE_MODES) if s],
         ),
         models=[booster("Derate (delta) — structural", MODELS / "delta_model.txt"),
                 booster("Pure ML — system MCE", MODELS / "pure_ml_model.txt"),
