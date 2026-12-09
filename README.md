@@ -89,13 +89,44 @@ To reproduce the table: `python src/analysis/derate_sample.py` (reads only the b
 
 ## Anonymity
 
-CAISO publishes bids under rotating-looking sequence numbers. **This project never
-attempts to reverse that.** `RESOURCEBID_SEQ`, `SCHEDULINGCOORDINATOR_SEQ`,
-`PSEUDO_NODE_ID` and `PSEUDO_SC_ID` are used purely as *stable pseudonyms* — group-by
-keys and learned model effects — and are never mapped to a named plant, a real network
-node, or a market participant. Node coordinates on the map come from CAISO's own
-published `LMPLocations` file keyed on **real** `NODE_ID`s taken from the LMP data,
-which is a separate, public dataset and involves no de-anonymisation.
+CAISO publishes bids under rotating-looking sequence numbers. `RESOURCEBID_SEQ`,
+`SCHEDULINGCOORDINATOR_SEQ`, `PSEUDO_NODE_ID` and `PSEUDO_SC_ID` are used as *stable
+pseudonyms* — group-by keys and learned model effects. **This project never maps one to a
+named plant or a market participant.**
+
+**One exception, and only one: aggregate pricing locations.** A masked location may be
+named when it is a trading hub or a load aggregation point (for example `TH_NP15_GEN_ONPEAK`
+or `DLAP_PGAE`). These are averages over many nodes, they are the public keys of CAISO's
+own cleared-award feed, and dozens of participants trade at each, so the name identifies
+nobody. Every other masked location stays masked here: an ordinary node can sit at a
+single plant, and a plant's name narrows toward its owner. A hub or load point is named
+only on a stated measurement (the method and its match statistic are given beside the
+name), never by assertion.
+
+Node coordinates on the map come from CAISO's own published `LMPLocations` file keyed on
+**real** `NODE_ID`s taken from the LMP data, which is a separate, public dataset and
+involves no de-anonymisation.
+
+### What identification can and cannot reach
+
+- **Locations can resolve.** Masked bid volume at a location can be matched against
+  CAISO's published net cleared virtual volume at named locations. This project publishes
+  the result for hubs and load points only.
+- **Virtual participants cannot be named from public data.** No convergence-bid feed
+  carries a participant name at any level of detail, so there is nothing to match against.
+- **Generator de-anonymisation does not apply.** That method matches masked bids to
+  physical records (emissions monitors, capacity ratings, outage tickets, coordinates). A
+  virtual bid has none.
+- **The candidate set is closed but not separable.** CAISO publishes the list of
+  registered convergence bidding entities. Every participant number is one of those names;
+  public data cannot say which.
+
+### Evidence standard
+
+Circumstantial evidence about a participant (a behavioural break that coincides with a
+dated registration, credit or rule change, and the like) is recorded as circumstantial:
+with its date and source, with the other entities it fits equally well, and never as a
+match. No document in this project presents a participant number as a named entity.
 
 Both ID spaces turn out to be stable across all of 2025 (pseudo-node Jan∩Jul =
 3,235/3,351; resource Jan∩Jul = 1,633/1,840), which is what makes year-long
@@ -386,8 +417,8 @@ unnormalised silently misaligns the tables by eight hours.
 - **No network model.** The engine has no topology, PTDFs or constraints, so the
   counterfactuals are rigorous for the *system* energy price only. Nodal congestion
   effects reach the answer through the statistical basis model, not through structure.
-- **Virtual bids cannot be placed on the real network.** Pseudo-nodes are opaque by
-  design and by choice here, so virtuals enter the system curve in aggregate and reach
+- **Virtual bids cannot be placed on the real network.** Apart from hubs and load
+  points (see [Anonymity](#anonymity)), pseudo-nodes are left masked here, so virtuals enter the system curve in aggregate and reach
   the nodal model only as distribution statistics (concentration, breadth, largest net
   position).
 - **The "no virtuals" nodal case is an extrapolation.** The basis model has never seen an

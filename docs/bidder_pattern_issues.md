@@ -79,10 +79,10 @@ point and the ZP26 hub, graded "ambiguous". Matching hourly megawatts against pu
 cleared awards identifies them as the PG&E load point and the NP15 on-peak hub with
 correlation 0.995. The crosswalk matches on *when* a location is present, which cannot
 separate locations present in every hour. Those are exactly the hubs and load points, which
-carry 64% of in-the-money virtual volume in this data.
+carry 64% of cleared virtual volume in this data.
 **Do.**
 - For every masked location graded "ambiguous" or "mw_refused" (422 of 3,519), correlate
-  its hourly net in-the-money megawatts with published net cleared megawatts at every
+  its estimated hourly net cleared megawatts with published net cleared megawatts at every
   candidate real location; accept a match only with a clear margin over the runner-up.
 - Record the correlation, the runner-up and the margin alongside the existing grade.
 - Send the result back to the sibling project: its `VB-3` screen resolves both ends for
@@ -91,8 +91,8 @@ carry 64% of in-the-money virtual volume in this data.
 it could not be verified. Six are already verified: 878911, 695510, 186976 (NP15 off-peak),
 575611 (SP15 on-peak), 266327 (SP15 off-peak), 715108 (SCE load point).
 
-### BP-03 Judge "in the money" against each location's own price
-**Why.** Every in-the-money figure so far uses the hourly system energy price. A bid
+### BP-03 Judge "cleared" against each location's own price
+**Why.** Every estimated cleared figure so far uses the hourly system energy price. A bid
 clears against the price at its own location, which differs when there is congestion. The
 error is largest for exactly the bids BP3 is about: sell offers designed to trade on local
 price spikes.

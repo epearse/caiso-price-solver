@@ -39,7 +39,7 @@
 <text x="601.6" y="292" font-size="11" text-anchor="middle" fill="#666666">80%</text>
 <text x="668.8" y="292" font-size="11" text-anchor="middle" fill="#666666">90%</text>
 <text x="736.0" y="292" font-size="11" text-anchor="middle" fill="#666666">100%</text>
-<text x="64" y="344" font-size="12" font-weight="600" fill="#191919">Share of all in-the-money virtual MWh</text>
+<text x="64" y="344" font-size="12" font-weight="600" fill="#191919">Share of all cleared virtual MWh</text>
 <line x1="64" x2="736" y1="544.0" y2="544.0" stroke="#e6e6e6" stroke-width="1"/>
 <text x="56" y="548.0" font-size="11" text-anchor="end" fill="#666666">0%</text>
 <line x1="64" x2="736" y1="506.0" y2="506.0" stroke="#e6e6e6" stroke-width="1"/>
@@ -76,5 +76,5 @@
 <text x="601.6" y="560" font-size="11" text-anchor="middle" fill="#666666">80%</text>
 <text x="668.8" y="560" font-size="11" text-anchor="middle" fill="#666666">90%</text>
 <text x="736.0" y="560" font-size="11" text-anchor="middle" fill="#666666">100%</text>
-<text x="400.0" y="592" font-size="12" text-anchor="middle" fill="#666666">Offsetting share of the participant's in-the-money volume</text>
+<text x="400.0" y="592" font-size="12" text-anchor="middle" fill="#666666">Offsetting share of the participant's cleared volume</text>
 </svg>

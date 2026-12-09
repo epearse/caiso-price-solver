@@ -1,12 +1,12 @@
 """Per-participant virtual-bid summary behind docs/bidder_patterns.md.
 
 For every virtual participant (PSEUDO_SC_ID) over the year:
-  * submitted and in-the-money MW on each side,
+  * submitted and cleared MW on each side,
   * how much of that is offset by the participant's own bids on the other side
     in the same hour (anywhere, and at the same node),
 and the chart of how participants are distributed by offsetting share.
 
-"In the money" is judged against the hourly system energy price (MCE), not the
+"Cleared" is this project's estimate, judged against the hourly system energy price (MCE), not the
 nodal price: a supply bid counts if its price is at or below MCE, a demand bid
 if at or above. That is an approximation wherever congestion is large.
 
@@ -33,7 +33,7 @@ MCE = DERIVED / "mce_hourly.parquet"
 
 
 def node_hour_positions(con: duckdb.DuckDBPyConnection) -> None:
-    """One row per participant x node x hour: submitted and in-the-money MW."""
+    """One row per participant x node x hour: submitted and cleared MW."""
     con.sql(f"""
         create or replace table scnh as
         select v.psc, v.pnode, v.node_type, v.ts_gmt,
@@ -65,7 +65,7 @@ def participant_summary(con: duckdb.DuckDBPyConnection) -> pd.DataFrame:
 
 
 def histogram(df: pd.DataFrame) -> tuple[np.ndarray, np.ndarray]:
-    """Participants and share of in-the-money MWh in ten offsetting-share bins."""
+    """Participants and share of cleared MWh in ten offsetting-share bins."""
     d = df.dropna(subset=["off_itm"])
     bins = np.linspace(0, 1, 11)
     n, _ = np.histogram(d.off_itm, bins)
@@ -107,9 +107,9 @@ def write_chart(n: np.ndarray, share: np.ndarray, path: Path) -> None:
             out.append(f'<text x="{L + i * bw:.1f}" y="{base + 16}" font-size="11" text-anchor="middle" fill="{muted}">{i * 10}%</text>')
 
     panel(T + 22, n, "Number of participants", lambda v: f"{v:.0f}", 50, 10)
-    panel(T + 22 + PH + GAP, share, "Share of all in-the-money virtual MWh", lambda v: f"{v:.0f}%", 50, 10)
+    panel(T + 22 + PH + GAP, share, "Share of all cleared virtual MWh", lambda v: f"{v:.0f}%", 50, 10)
     out.append(f'<text x="{(L + W - R) / 2}" y="{H - 14}" font-size="12" text-anchor="middle" fill="{muted}">'
-               f'Offsetting share of the participant\'s in-the-money volume</text>')
+               f'Offsetting share of the participant\'s cleared volume</text>')
     out.append("</svg>")
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text("\n".join(out))
@@ -124,11 +124,11 @@ def main() -> None:
     df = participant_summary(con)
     n, share = histogram(df)
     total = df.gross_itm.sum()
-    print(f"{len(df)} participants; market-wide offsetting share, in the money: "
+    print(f"{len(df)} participants; market-wide offsetting share, cleared: "
           f"{(df.off_itm.fillna(0) * df.gross_itm).sum() / total:.3f}; "
           f"at the same node: {(df.same_node_itm.fillna(0) * df.gross_itm).sum() / total:.4f}")
     print("participants per 10% bin:", n.tolist())
-    print("share of in-the-money MWh per bin (%):", share.round(1).tolist())
+    print("share of cleared MWh per bin (%):", share.round(1).tolist())
     pd.set_option("display.width", 220)
     print(df.sort_values("gross_itm", ascending=False).head(20).round(3).to_string(index=False))
     if args.chart:

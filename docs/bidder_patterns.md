@@ -4,11 +4,10 @@ CAISO day-ahead market, calendar 2025. Follow-up to the four patterns flagged in
 section "Who sets the price, and who moves it". The issue list that goes with this document
 is [bidder_pattern_issues.md](bidder_pattern_issues.md).
 
-> **Before this is committed or shared.** This document names the two real locations behind
-> pattern 4 and describes where one participant's bids sit. The README says pseudo IDs are
-> never mapped to named nodes or participants. No participant is named here, and none can
-> be from public data, but the node names do cross that line. Decide whether the policy
-> changes or the names come out (issue BP-07).
+> **Identification policy (decided 2026-12-09, issue BP-07).** This document names the two
+> aggregate locations behind pattern 4, a load aggregation point and a trading hub. The
+> README's Anonymity section allows that for hubs and load points only. No ordinary node,
+> plant or participant is named here, and no participant can be from public data.
 
 ## Summary
 
@@ -34,10 +33,11 @@ is blocked on one thing this repository does not have: real-time prices (issue B
   (`PSEUDO_SC_ID`). This repository adds a `V` in front for virtual bidders. 123 of the 164
   numbers active in 2025 also appear in the 2024 file, including all the ones discussed
   here, so a number is a stable identity even though it is not a name.
-- **Submitted and in the money.** A participant submits a list of prices and quantities.
+- **Submitted and cleared.** A participant submits a list of prices and quantities.
   Only the part priced on the right side of the clearing price actually trades: supply
-  priced at or below it, demand priced at or above it. That part is "in the money". The
-  rest is a standing offer that did not trade that hour.
+  priced at or below it, demand priced at or above it. That part is "cleared". The rest
+  is a standing offer that did not trade that hour. Cleared says nothing about profit:
+  whether a cleared bid makes or loses money depends on the real-time price.
 - **Offsetting share.** For one participant, in one hour, the smaller of its supply and its
   demand is the part that cancels. Summed over the year and expressed as a share of
   everything the participant did. 0% means all one way; 100% means every megawatt sold is
@@ -50,9 +50,10 @@ is blocked on one thing this repository does not have: real-time prices (issue B
 - **Congestion revenue right (CRR).** A financial contract that pays its holder the
   day-ahead congestion price difference between two named locations.
 
-One caveat applies to every "in the money" number in this document: it is judged against
-the hourly *system* energy price, not the price at each location. Where congestion is large
-the two differ. Issue BP-03 replaces it with the price at each location.
+One caveat applies to every "cleared" number in this document: it is this project's
+estimate, judged against the hourly *system* energy price, not the price at each location.
+Where congestion is large the two differ. CAISO's own figures are called "published
+cleared" below. Issue BP-03 replaces the estimate with the price at each location.
 
 ---
 
@@ -63,7 +64,7 @@ the two differ. Issue BP-03 replaces it with the price at each location.
 In the same hour, many participants both sell and buy virtual energy in nearly equal
 amounts. Four were named as examples.
 
-| Participant | Offsetting, submitted | Offsetting, in the money | Locations per hour | Note |
+| Participant | Offsetting, submitted | Offsetting, cleared | Locations per hour | Note |
 |---|---:|---:|---:|---|
 | V146301 | 97% | 99% | 7 | among the largest traders in the market |
 | V158679 | 96% | 96% | 5 | among the largest traders in the market |
@@ -72,7 +73,7 @@ amounts. Four were named as examples.
 
 ### How unusual is it
 
-It is not unusual. The chart counts participants by how much of their in-the-money volume
+It is not unusual. The chart counts participants by how much of their cleared volume
 offsets itself.
 
 ![Distribution of virtual participants by offsetting share](img/bp1_offset_distribution.svg)
@@ -80,13 +81,13 @@ offsets itself.
 | Offsetting share | 0–10% | 10–20% | 20–30% | 30–40% | 40–50% | 50–60% | 60–70% | 70–80% | 80–90% | 90–100% |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
 | Participants | 41 | 14 | 8 | 6 | 10 | 10 | 10 | 12 | 9 | 42 |
-| Share of in-the-money MWh | 2.5% | 3.8% | 4.5% | 7.1% | 5.4% | 5.1% | 4.6% | 8.6% | 9.1% | 49.1% |
+| Share of cleared MWh | 2.5% | 3.8% | 4.5% | 7.1% | 5.4% | 5.1% | 4.6% | 8.6% | 9.1% | 49.1% |
 
 - **Two camps.** Participants split into those who bet one way (41 below 10%) and those
   who are almost perfectly balanced (42 above 90%). The four examples sit in the second
   camp with 38 others.
 - **The balanced camp is where the volume is.** Those 42 participants are a quarter of the
-  population and half of all in-the-money virtual volume. Market-wide, 75% of in-the-money
+  population and half of all cleared virtual volume. Market-wide, 75% of cleared
   volume is offset by the same participant in the same hour.
 - **It is almost never at the same place.** Only 0.5% of volume is offset at the *same*
   location. A participant sells at one location and buys at another.
@@ -104,7 +105,7 @@ never trades. On paper it offsets their buying; in practice it does nothing. So 
 
 The check has now been run on the full year rather than the 120-hour sample. For the
 market as a whole the padding worry does not hold: offsetting is 67% on submitted bids and
-75% on in-the-money bids, so the offsetting is real trading. For individual participants
+75% on cleared bids, so the offsetting is real trading. For individual participants
 it varies a great deal, which is why both columns are in the table above. V146301, V158679
 and V190212 are the same on both measures. V697744 drops from 89% to 50%. V172906 (pattern
 BP2) drops from 88% to 35%.
@@ -168,7 +169,7 @@ as much demand as supply.
 | | Supply | Demand |
 |---|---:|---:|
 | Submitted, average MW per hour | 457 | 382 |
-| In the money, average MW per hour | 285 | 171 |
+| Cleared, average MW per hour | 285 | 171 |
 | Median bid price relative to the system price | $2.60 below | $0.50 below |
 | Middle 80% of bid prices relative to the system price | $27 below to $32 above | $30 below to $31 above |
 
@@ -184,10 +185,10 @@ below, I buy."
 
 Three facts follow from that shape:
 
-- **It never trades against itself.** At any clearing price only one side of the ladder is
-  in the money. Its buy and sell bids at the same location both clear in 0.01% of volume.
+- **It never trades against itself.** At any clearing price only one side of the ladder
+  trades. Its buy and sell bids at the same location both clear in 0.01% of volume.
 - **Its submitted book looks balanced, its traded book is not.** 88% offsetting on
-  submitted bids, 35% in the money. On average it ends up a net seller of about 113 MW.
+  submitted bids, 35% cleared. On average it ends up a net seller of about 113 MW.
 - **It is pivotal because its bids are fine-grained and sit at the price.** Many small
   steps straddling the clearing price mean that removing them almost always shifts the
   intersection slightly. It rarely *sets* the price (44 hours), it nudges it.
@@ -200,7 +201,7 @@ each location pushing the day-ahead price toward it.
 Not at this scale. The measure is how much of a participant's submitted volume is
 two-sided at the same location.
 
-| Participant | Two-sided at the same location | Offsetting, in the money | Hours pivotal | Mean absolute impact |
+| Participant | Two-sided at the same location | Offsetting, cleared | Hours pivotal | Mean absolute impact |
 |---|---:|---:|---:|---:|
 | **V172906** | **82%** | 35% | 7,644 | $0.70 |
 | V233445 | 35% | 52% | 6,278 | $0.30 |
@@ -283,14 +284,14 @@ most frequent price setter in the whole market (856 hours).
 | | Supply | Demand |
 |---|---:|---:|
 | Submitted over the year | 7.92 million MWh | 2.81 million MWh |
-| In the money over the year | 0.75 million MWh | 1.40 million MWh |
-| Share in the money | 9% | 50% |
-| Average in-the-money MW per hour | 85 | 160 |
+| Cleared over the year | 0.75 million MWh | 1.40 million MWh |
+| Share cleared | 9% | 50% |
+| Average cleared MW per hour | 85 | 160 |
 | Median bid price relative to the system price | $12.90 above | $2.70 below |
 
 **That resolves the puzzle.** Nine tenths of its supply is priced above the clearing price
 and does not trade. What trades is a net purchase of about 75 MW an hour, and a net
-purchase raises the price. Across the whole market there is no participant with a net in-the-money position above
+purchase raises the price. Across the whole market there is no participant with a net cleared position above
 5 MW whose price effect contradicts it, so the leave-one-out results are internally
 consistent.
 
@@ -312,8 +313,8 @@ consistent.
 |---|---:|---:|---:|---:|---:|
 | Supply submitted, MW per hour | 65–406 | 845–1,310 | 1,835 | 1,664 | 2,053 |
 | Demand submitted, MW per hour | 253–589 | 145–312 | 204 | 339 | 215 |
-| Supply in the money, MW per hour | 27–48 | 76–126 | 279 | 152 | 39 |
-| Demand in the money, MW per hour | 132–321 | 137–307 | 74 | 47 | 8 |
+| Supply cleared, MW per hour | 27–48 | 76–126 | 279 | 152 | 39 |
+| Demand cleared, MW per hour | 132–321 | 137–307 | 74 | 47 | 8 |
 | Locations used in the month | 366–553 | 413–472 | 1,546 | 2,322 | 1,050 |
 
 In the first half of the year it was mainly a buyer. From June its sell offers grow roughly
@@ -326,7 +327,7 @@ line, the firm behind the number, or a market rule.
 
 Four other participants submit large amounts of supply that almost never trades.
 
-| Participant | Supply submitted, MW per hour | Median price above the system price | Share in the money | Locations per hour |
+| Participant | Supply submitted, MW per hour | Median price above the system price | Share cleared | Locations per hour |
 |---|---:|---:|---:|---:|
 | V143600 | 1,524 | $615 | 3.5% | 553 |
 | V214147 | 924 | $103 | 6.6% | 106 |
@@ -359,7 +360,7 @@ It cannot be named from public data, for the reasons given under BP2. What was e
 
 ### How to investigate further
 
-1. Redo the in-the-money split against each location's own day-ahead price rather than
+1. Redo the cleared split against each location's own day-ahead price rather than
    the system price. Its sell offers are designed to trade on local spikes, so the system
    price understates how much of its supply clears (BP-03, BP3-01).
 2. Profit and loss by month, split at June (BP-04, BP3-02).
@@ -409,7 +410,7 @@ No entry in `caiso_exploits.tex` matches this pattern.
 Three participants each sell several hundred megawatts of virtual energy at location
 878911 and buy a similar amount at location 695510.
 
-The two locations were identified by comparing the hourly in-the-money volume at each
+The two locations were identified by comparing this project's estimated hourly cleared volume at each
 masked location with CAISO's published net cleared virtual volume at every named location:
 
 | Masked location | Real location | Correlation | Runner-up |
