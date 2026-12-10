@@ -37,12 +37,13 @@ table's total.
 | Their share of all cleared virtual MWh | 52.7 % (54.0 million MWh gross) |
 | Participants excluded because they cleared nothing | 2 |
 
-**42 or 43.** The bidder-pattern write-up reported 42, from the top bin of its
-histogram on the system price. Measured here on BP-09's checkpoints, with the same
-definition, it is 43. BP3 independently measured 43 at each location's own price
-(`docs/bp3_v186155.md`). The one-participant difference was not traced: that needs a
-full-year rerun of `bidder_patterns.py` with no memory cap, which this item did not
-spend. The 43 here is the measured figure.
+**42 or 43.** The 43 here is measured on BP-09's checkpoints, which judge bids at the
+system price. BP1-05 (`docs/bp1_05_distribution.md`) reproduces these 43 shares exactly
+on the system price. At each location's own price there are **42**: the 43rd, 866816
+(this item's one `thin` participant), falls from 94.5 % to 89.6 %. The bidder-pattern
+write-up's 42 was a different count that happened to match. It was on the system price,
+from a histogram that differs from BP1-05's system-price arm in nearly every bin, and
+that difference was not traced. The tables below keep the 43 on BP-09's basis.
 
 ## Three book shapes
 

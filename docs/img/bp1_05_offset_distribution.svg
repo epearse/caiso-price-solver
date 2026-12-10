@@ -1,0 +1,111 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 640" width="760" height="640" font-family="-apple-system,Segoe UI,Helvetica,Arial,sans-serif" role="img" aria-label="Distribution of virtual participants by offsetting share, 2024 and 2025">
+<rect width="760" height="640" fill="#ffffff"/>
+<text x="64" y="26" font-size="16" font-weight="600" fill="#191919">How much of each virtual participant's cleared volume offsets itself</text>
+<text x="64" y="46" font-size="12" fill="#666666">CAISO day-ahead, cleared at each location's own price (system price where the location is unnamed).</text>
+<text x="64" y="62" font-size="12" fill="#666666">Offsetting = own supply matched by own demand, same hour. Participants: 153 in 2024, 162 in 2025.</text>
+<rect x="64" y="74" width="12" height="12" rx="2" fill="#f47230"/>
+<text x="82" y="84" font-size="12" fill="#191919">2024</text>
+<rect x="134" y="74" width="12" height="12" rx="2" fill="#257de0"/>
+<text x="152" y="84" font-size="12" fill="#191919">2025</text>
+<text x="64" y="104" font-size="12" font-weight="600" fill="#191919">Number of participants</text>
+<line x1="64" x2="736" y1="304.0" y2="304.0" stroke="#e6e6e6" stroke-width="1"/>
+<text x="56" y="308.0" font-size="11" text-anchor="end" fill="#666666">0</text>
+<line x1="64" x2="736" y1="266.0" y2="266.0" stroke="#e6e6e6" stroke-width="1"/>
+<text x="56" y="270.0" font-size="11" text-anchor="end" fill="#666666">10</text>
+<line x1="64" x2="736" y1="228.0" y2="228.0" stroke="#e6e6e6" stroke-width="1"/>
+<text x="56" y="232.0" font-size="11" text-anchor="end" fill="#666666">20</text>
+<line x1="64" x2="736" y1="190.0" y2="190.0" stroke="#e6e6e6" stroke-width="1"/>
+<text x="56" y="194.0" font-size="11" text-anchor="end" fill="#666666">30</text>
+<line x1="64" x2="736" y1="152.0" y2="152.0" stroke="#e6e6e6" stroke-width="1"/>
+<text x="56" y="156.0" font-size="11" text-anchor="end" fill="#666666">40</text>
+<line x1="64" x2="736" y1="114.0" y2="114.0" stroke="#e6e6e6" stroke-width="1"/>
+<text x="56" y="118.0" font-size="11" text-anchor="end" fill="#666666">50</text>
+<path d="M67.0,304.0 v-178.4 q0,-4 4,-4 h21.6 q4,0 4,4 v178.4 z" fill="#f47230"><title>2024, 0–10%: 48</title></path>
+<text x="81.8" y="115.6" font-size="11" font-weight="600" text-anchor="middle" fill="#191919">48</text>
+<path d="M98.6,304.0 v-151.8 q0,-4 4,-4 h21.6 q4,0 4,4 v151.8 z" fill="#257de0"><title>2025, 0–10%: 41</title></path>
+<text x="113.4" y="142.2" font-size="11" font-weight="600" text-anchor="middle" fill="#191919">41</text>
+<path d="M134.2,304.0 v-41.6 q0,-4 4,-4 h21.6 q4,0 4,4 v41.6 z" fill="#f47230"><title>2024, 10–20%: 12</title></path>
+<path d="M165.8,304.0 v-37.8 q0,-4 4,-4 h21.6 q4,0 4,4 v37.8 z" fill="#257de0"><title>2025, 10–20%: 11</title></path>
+<path d="M201.4,304.0 v-18.8 q0,-4 4,-4 h21.6 q4,0 4,4 v18.8 z" fill="#f47230"><title>2024, 20–30%: 6</title></path>
+<path d="M233.0,304.0 v-41.6 q0,-4 4,-4 h21.6 q4,0 4,4 v41.6 z" fill="#257de0"><title>2025, 20–30%: 12</title></path>
+<path d="M268.6,304.0 v-34.0 q0,-4 4,-4 h21.6 q4,0 4,4 v34.0 z" fill="#f47230"><title>2024, 30–40%: 10</title></path>
+<path d="M300.2,304.0 v-11.2 q0,-4 4,-4 h21.6 q4,0 4,4 v11.2 z" fill="#257de0"><title>2025, 30–40%: 4</title></path>
+<path d="M335.8,304.0 v-22.6 q0,-4 4,-4 h21.6 q4,0 4,4 v22.6 z" fill="#f47230"><title>2024, 40–50%: 7</title></path>
+<path d="M367.4,304.0 v-34.0 q0,-4 4,-4 h21.6 q4,0 4,4 v34.0 z" fill="#257de0"><title>2025, 40–50%: 10</title></path>
+<path d="M403.0,304.0 v-18.8 q0,-4 4,-4 h21.6 q4,0 4,4 v18.8 z" fill="#f47230"><title>2024, 50–60%: 6</title></path>
+<path d="M434.6,304.0 v-34.0 q0,-4 4,-4 h21.6 q4,0 4,4 v34.0 z" fill="#257de0"><title>2025, 50–60%: 10</title></path>
+<path d="M470.2,304.0 v-34.0 q0,-4 4,-4 h21.6 q4,0 4,4 v34.0 z" fill="#f47230"><title>2024, 60–70%: 10</title></path>
+<path d="M501.8,304.0 v-34.0 q0,-4 4,-4 h21.6 q4,0 4,4 v34.0 z" fill="#257de0"><title>2025, 60–70%: 10</title></path>
+<path d="M537.4,304.0 v-34.0 q0,-4 4,-4 h21.6 q4,0 4,4 v34.0 z" fill="#f47230"><title>2024, 70–80%: 10</title></path>
+<path d="M569.0,304.0 v-37.8 q0,-4 4,-4 h21.6 q4,0 4,4 v37.8 z" fill="#257de0"><title>2025, 70–80%: 11</title></path>
+<path d="M604.6,304.0 v-18.8 q0,-4 4,-4 h21.6 q4,0 4,4 v18.8 z" fill="#f47230"><title>2024, 80–90%: 6</title></path>
+<path d="M636.2,304.0 v-37.8 q0,-4 4,-4 h21.6 q4,0 4,4 v37.8 z" fill="#257de0"><title>2025, 80–90%: 11</title></path>
+<path d="M671.8,304.0 v-140.4 q0,-4 4,-4 h21.6 q4,0 4,4 v140.4 z" fill="#f47230"><title>2024, 90–100%: 38</title></path>
+<text x="686.6" y="153.6" font-size="11" font-weight="600" text-anchor="middle" fill="#191919">38</text>
+<path d="M703.4,304.0 v-155.6 q0,-4 4,-4 h21.6 q4,0 4,4 v155.6 z" fill="#257de0"><title>2025, 90–100%: 42</title></path>
+<text x="718.2" y="138.4" font-size="11" font-weight="600" text-anchor="middle" fill="#191919">42</text>
+<line x1="64" x2="736" y1="304" y2="304" stroke="#666666" stroke-width="1"/>
+<text x="64.0" y="320" font-size="11" text-anchor="middle" fill="#666666">0%</text>
+<text x="131.2" y="320" font-size="11" text-anchor="middle" fill="#666666">10%</text>
+<text x="198.4" y="320" font-size="11" text-anchor="middle" fill="#666666">20%</text>
+<text x="265.6" y="320" font-size="11" text-anchor="middle" fill="#666666">30%</text>
+<text x="332.8" y="320" font-size="11" text-anchor="middle" fill="#666666">40%</text>
+<text x="400.0" y="320" font-size="11" text-anchor="middle" fill="#666666">50%</text>
+<text x="467.2" y="320" font-size="11" text-anchor="middle" fill="#666666">60%</text>
+<text x="534.4" y="320" font-size="11" text-anchor="middle" fill="#666666">70%</text>
+<text x="601.6" y="320" font-size="11" text-anchor="middle" fill="#666666">80%</text>
+<text x="668.8" y="320" font-size="11" text-anchor="middle" fill="#666666">90%</text>
+<text x="736.0" y="320" font-size="11" text-anchor="middle" fill="#666666">100%</text>
+<text x="64" y="372" font-size="12" font-weight="600" fill="#191919">Share of the year's cleared virtual MWh</text>
+<line x1="64" x2="736" y1="572.0" y2="572.0" stroke="#e6e6e6" stroke-width="1"/>
+<text x="56" y="576.0" font-size="11" text-anchor="end" fill="#666666">0%</text>
+<line x1="64" x2="736" y1="540.3" y2="540.3" stroke="#e6e6e6" stroke-width="1"/>
+<text x="56" y="544.3" font-size="11" text-anchor="end" fill="#666666">10%</text>
+<line x1="64" x2="736" y1="508.7" y2="508.7" stroke="#e6e6e6" stroke-width="1"/>
+<text x="56" y="512.7" font-size="11" text-anchor="end" fill="#666666">20%</text>
+<line x1="64" x2="736" y1="477.0" y2="477.0" stroke="#e6e6e6" stroke-width="1"/>
+<text x="56" y="481.0" font-size="11" text-anchor="end" fill="#666666">30%</text>
+<line x1="64" x2="736" y1="445.3" y2="445.3" stroke="#e6e6e6" stroke-width="1"/>
+<text x="56" y="449.3" font-size="11" text-anchor="end" fill="#666666">40%</text>
+<line x1="64" x2="736" y1="413.7" y2="413.7" stroke="#e6e6e6" stroke-width="1"/>
+<text x="56" y="417.7" font-size="11" text-anchor="end" fill="#666666">50%</text>
+<line x1="64" x2="736" y1="382.0" y2="382.0" stroke="#e6e6e6" stroke-width="1"/>
+<text x="56" y="386.0" font-size="11" text-anchor="end" fill="#666666">60%</text>
+<path d="M67.0,572.0 v-9.1 q0,-4 4,-4 h21.6 q4,0 4,4 v9.1 z" fill="#f47230"><title>2024, 0–10%: 4%</title></path>
+<text x="81.8" y="552.9" font-size="11" font-weight="600" text-anchor="middle" fill="#191919">4%</text>
+<path d="M98.6,572.0 v-5.3 q0,-4 4,-4 h21.6 q4,0 4,4 v5.3 z" fill="#257de0"><title>2025, 0–10%: 3%</title></path>
+<text x="113.4" y="556.7" font-size="11" font-weight="600" text-anchor="middle" fill="#191919">3%</text>
+<path d="M134.2,572.0 v-9.4 q0,-4 4,-4 h21.6 q4,0 4,4 v9.4 z" fill="#f47230"><title>2024, 10–20%: 4%</title></path>
+<path d="M165.8,572.0 v-6.3 q0,-4 4,-4 h21.6 q4,0 4,4 v6.3 z" fill="#257de0"><title>2025, 10–20%: 3%</title></path>
+<path d="M201.4,572.0 v-3.3 q0,-4 4,-4 h21.6 q4,0 4,4 v3.3 z" fill="#f47230"><title>2024, 20–30%: 2%</title></path>
+<path d="M233.0,572.0 v-6.6 q0,-4 4,-4 h21.6 q4,0 4,4 v6.6 z" fill="#257de0"><title>2025, 20–30%: 3%</title></path>
+<path d="M268.6,572.0 v-15.6 q0,-4 4,-4 h21.6 q4,0 4,4 v15.6 z" fill="#f47230"><title>2024, 30–40%: 6%</title></path>
+<path d="M300.2,572.0 v-18.0 q0,-4 4,-4 h21.6 q4,0 4,4 v18.0 z" fill="#257de0"><title>2025, 30–40%: 7%</title></path>
+<path d="M335.8,572.0 v-27.2 q0,-4 4,-4 h21.6 q4,0 4,4 v27.2 z" fill="#f47230"><title>2024, 40–50%: 10%</title></path>
+<path d="M367.4,572.0 v-15.7 q0,-4 4,-4 h21.6 q4,0 4,4 v15.7 z" fill="#257de0"><title>2025, 40–50%: 6%</title></path>
+<path d="M403.0,572.0 v-9.9 q0,-4 4,-4 h21.6 q4,0 4,4 v9.9 z" fill="#f47230"><title>2024, 50–60%: 4%</title></path>
+<path d="M434.6,572.0 v-5.2 q0,-4 4,-4 h21.6 q4,0 4,4 v5.2 z" fill="#257de0"><title>2025, 50–60%: 3%</title></path>
+<path d="M470.2,572.0 v-10.5 q0,-4 4,-4 h21.6 q4,0 4,4 v10.5 z" fill="#f47230"><title>2024, 60–70%: 5%</title></path>
+<path d="M501.8,572.0 v-11.7 q0,-4 4,-4 h21.6 q4,0 4,4 v11.7 z" fill="#257de0"><title>2025, 60–70%: 5%</title></path>
+<path d="M537.4,572.0 v-8.4 q0,-4 4,-4 h21.6 q4,0 4,4 v8.4 z" fill="#f47230"><title>2024, 70–80%: 4%</title></path>
+<path d="M569.0,572.0 v-16.3 q0,-4 4,-4 h21.6 q4,0 4,4 v16.3 z" fill="#257de0"><title>2025, 70–80%: 6%</title></path>
+<path d="M604.6,572.0 v-17.1 q0,-4 4,-4 h21.6 q4,0 4,4 v17.1 z" fill="#f47230"><title>2024, 80–90%: 7%</title></path>
+<path d="M636.2,572.0 v-19.2 q0,-4 4,-4 h21.6 q4,0 4,4 v19.2 z" fill="#257de0"><title>2025, 80–90%: 7%</title></path>
+<path d="M671.8,572.0 v-166.2 q0,-4 4,-4 h21.6 q4,0 4,4 v166.2 z" fill="#f47230"><title>2024, 90–100%: 54%</title></path>
+<text x="686.6" y="395.8" font-size="11" font-weight="600" text-anchor="middle" fill="#191919">54%</text>
+<path d="M703.4,572.0 v-172.4 q0,-4 4,-4 h21.6 q4,0 4,4 v172.4 z" fill="#257de0"><title>2025, 90–100%: 56%</title></path>
+<text x="718.2" y="389.6" font-size="11" font-weight="600" text-anchor="middle" fill="#191919">56%</text>
+<line x1="64" x2="736" y1="572" y2="572" stroke="#666666" stroke-width="1"/>
+<text x="64.0" y="588" font-size="11" text-anchor="middle" fill="#666666">0%</text>
+<text x="131.2" y="588" font-size="11" text-anchor="middle" fill="#666666">10%</text>
+<text x="198.4" y="588" font-size="11" text-anchor="middle" fill="#666666">20%</text>
+<text x="265.6" y="588" font-size="11" text-anchor="middle" fill="#666666">30%</text>
+<text x="332.8" y="588" font-size="11" text-anchor="middle" fill="#666666">40%</text>
+<text x="400.0" y="588" font-size="11" text-anchor="middle" fill="#666666">50%</text>
+<text x="467.2" y="588" font-size="11" text-anchor="middle" fill="#666666">60%</text>
+<text x="534.4" y="588" font-size="11" text-anchor="middle" fill="#666666">70%</text>
+<text x="601.6" y="588" font-size="11" text-anchor="middle" fill="#666666">80%</text>
+<text x="668.8" y="588" font-size="11" text-anchor="middle" fill="#666666">90%</text>
+<text x="736.0" y="588" font-size="11" text-anchor="middle" fill="#666666">100%</text>
+<text x="400.0" y="626" font-size="12" text-anchor="middle" fill="#666666">Offsetting share of the participant's cleared volume (above 90 %: 38 in 2024, 42 in 2025)</text>
+</svg>
