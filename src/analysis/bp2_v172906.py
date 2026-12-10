@@ -25,8 +25,9 @@ Inputs:
                                               owner-hour, with the hour's base price
   data/derived/da_rt_spread_2025/             BP-01: da_lmp, rt_lmp by (ts_gmt, node)
   caisopeia data/processed/cb_bid_node_crosswalk_2025.parquet
-                                              pseudo node -> node, grades exact_unique and
-                                              nearest_unique only (CAISOPEIA env var
+                                              pseudo node -> node where node_id is filled
+                                              (link_basis support_signature or
+                                              mw_correlation) (CAISOPEIA env var
                                               points at the checkout)
 
 Locations stay masked in everything this writes: outputs carry `pnode` (the published
@@ -59,7 +60,11 @@ PARTS = DERIVED / "influence_sc_parts"
 SPREAD = DERIVED / "da_rt_spread_2025"
 CAISOPEIA = Path(os.environ.get("CAISOPEIA", Path.home() / "source/energy/caisopeia"))
 XWALK = CAISOPEIA / "data/processed/cb_bid_node_crosswalk_2025.parquet"
-ACCEPTED = ("exact_unique", "nearest_unique")
+# Since caisopeia #1877 the crosswalk fills node_id exactly where a link is accepted:
+# by the support signature (grade exact_unique / nearest_unique) or by the MW-correlation
+# resolver (link_basis mw_correlation: the DLAPs, hubs and aggregated PODs). `grade`
+# alone misses the second kind, so the filter is on link_basis.
+ACCEPTED = ("support_signature", "mw_correlation")
 
 OUT = DERIVED / "bp2"
 BANDS = (0.10, 0.50, 1.00, 2.00)            # $/MWh either side of the clearing price
@@ -246,7 +251,7 @@ def location_hours(con, virt: str, xwalk: str, spread: str, psc: tuple, where: s
         create or replace table lh as
         with v as (select * from {virt} where psc in ({ids}) and {where}),
         x as (select pseudo_node_id pnode, node_id from {xwalk}
-              where grade in {ACCEPTED} and node_id is not null),
+              where link_basis in {ACCEPTED} and node_id is not null),
         c as (select psc, pnode, ts_gmt,
                      max(price) filter (where side = 'demand') buy_max,
                      min(price) filter (where side = 'supply') sell_min
@@ -360,7 +365,7 @@ def run_centre_pnl(con) -> dict:
         select psc, sum(mw) sub_all,
                sum(mw) filter (where x.pseudo_node_id is not null) sub_named
         from '{VIRT}' v left join (select pseudo_node_id from '{XWALK}'
-                                   where grade in {ACCEPTED} and node_id is not null) x
+                                   where link_basis in {ACCEPTED} and node_id is not null) x
              on v.pnode = x.pseudo_node_id
         where psc in ({ids}) group by 1""").df().set_index("psc")
     cov["named_share"] = cov.sub_named / cov.sub_all
@@ -492,7 +497,7 @@ def main() -> None:
     con = connect(threads=2, memory="3GB")
     path = OUT / "bp2_summary.json"
     res = json.loads(path.read_text()) if path.exists() else {}
-    res["inputs"] = {"crosswalk": str(XWALK), "grades": list(ACCEPTED),
+    res["inputs"] = {"crosswalk": str(XWALK), "link_basis": list(ACCEPTED),
                      "influence_parts": str(PARTS), "virtuals": str(VIRT)}
     if args.only in (None, "validate"):
         res["validate"] = run_validate(con)
