@@ -71,15 +71,16 @@ def _priced(con, da, rt, rt_d1, rt_d2):
                        "da_lmp": [da, 0.0, 0.0], "rt_lmp": [rt, rt_d1, rt_d2]})
     con.register("_s", sp)
     con.sql("create or replace table sp as select * from _s")
-    con.sql("create or replace table xw as select 10::bigint pseudo_node_id, 'N_A' node_id, "
-            "'exact_unique' grade union all select 11, 'N_B', 'ambiguous'")
+    con.sql("create or replace table xw as "
+            "select 10::bigint pseudo_node_id, 'N_A' node_id, 'support_signature' link_basis "
+            "union all select 11, null, null")
 
 
 def test_location_clearing_pnl_and_both_benchmarks():
     con = _con()
     # one price, both sides at $40; DA comes in at $45 -> the supply side clears
     _virt(con, [(1, 10, "supply", D, 2.0, 40.0), (1, 10, "demand", D, 2.0, 40.0),
-                (1, 11, "supply", D, 9.0, 40.0)])          # 'ambiguous' node: dropped
+                (1, 11, "supply", D, 9.0, 40.0)])          # unlinked node: dropped
     _priced(con, da=45.0, rt=42.0, rt_d1=50.0, rt_d2=30.0)
     location_hours(con, "virt", "xw", "sp", (1,))
     r = con.sql("select * from lh").df()
