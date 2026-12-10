@@ -13,7 +13,7 @@ is [bidder_pattern_issues.md](bidder_pattern_issues.md).
 
 | | Pattern | Where it stands after a closer look |
 |---|---|---|
-| BP1 | Participants whose buy and sell bids cancel out | Not an outlier: it is one of the two normal ways of trading. 42 of 162 participants are more than 90% offsetting and they carry half of all volume. Almost none of it is at the same location, so these are bets on price *differences between locations*. |
+| BP1 | Participants whose buy and sell bids cancel out | Not an outlier: it is one of the two normal ways of trading. 42 of 162 participants are more than 90% offsetting at location prices and they carry 56% of all cleared volume (2024: 38 of 153, 54%). Almost none of it is at the same location, so these are bets on price *differences between locations*. |
 | BP2 | V172906 moves the price most while holding little net position | Its bids are a ladder centred on the expected price at about 200 locations: buy below, sell above. That is what textbook convergence bidding looks like. No other participant does it at this scale. Lower concern, pending its profit record. |
 | BP3 | V186155 bids mostly supply, yet its presence raises the price | Explained. Only 9% of its supply bids are priced low enough to clear, against 50% of its demand bids, so what actually clears is a net *purchase*. The open question is a sharp change in its behaviour from June. |
 | BP4 | Three participants hold the same mirrored position at two locations | The two locations are the PG&E load aggregation point and the NP15 on-peak generation hub, the two busiest virtual locations in the market. 45 participants hold this pair, 11 of them at large scale. It is the most common virtual trade in California, not a three-party coincidence. The CRR question is still open and is the one worth chasing. |
@@ -74,21 +74,37 @@ amounts. Four were named as examples.
 ### How unusual is it
 
 It is not unusual. The chart counts participants by how much of their cleared volume
-offsets itself.
+offsets itself. Each bid is cleared against the day-ahead price at its own location
+(BP-03). For locations that cannot be named, it is cleared against the system price.
+2024 is shown beside 2025. The full write-up, with the 2024 clearing's reconciliation to
+published awards, is `docs/bp1_05_distribution.md` (BP1-05).
 
-![Distribution of virtual participants by offsetting share](img/bp1_offset_distribution.svg)
+![Distribution of virtual participants by offsetting share, 2024 and 2025](img/bp1_05_offset_distribution.svg)
 
 | Offsetting share | 0–10% | 10–20% | 20–30% | 30–40% | 40–50% | 50–60% | 60–70% | 70–80% | 80–90% | 90–100% |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
-| Participants | 41 | 14 | 8 | 6 | 10 | 10 | 10 | 12 | 9 | 42 |
-| Share of cleared MWh | 2.5% | 3.8% | 4.5% | 7.1% | 5.4% | 5.1% | 4.6% | 8.6% | 9.1% | 49.1% |
+| Participants, 2025 | 41 | 11 | 12 | 4 | 10 | 10 | 10 | 11 | 11 | 42 |
+| Share of cleared MWh, 2025 | 2.9% | 3.3% | 3.4% | 6.9% | 6.2% | 2.9% | 5.0% | 6.4% | 7.3% | 55.7% |
+| Participants, 2024 | 48 | 12 | 6 | 10 | 7 | 6 | 10 | 10 | 6 | 38 |
+| Share of cleared MWh, 2024 | 4.1% | 4.2% | 2.3% | 6.2% | 9.8% | 4.4% | 4.6% | 3.9% | 6.7% | 53.8% |
 
-- **Two camps.** Participants split into those who bet one way (41 below 10%) and those
-  who are almost perfectly balanced (42 above 90%). The four examples sit in the second
-  camp with 38 others.
-- **The balanced camp is where the volume is.** Those 42 participants are a quarter of the
-  population and half of all cleared virtual volume. Market-wide, 75% of cleared
-  volume is offset by the same participant in the same hour.
+- **Two camps, in both years.** Participants split into those who bet one way (41 below
+  10% in 2025, 48 in 2024) and those who are almost perfectly balanced (42 above 90% in
+  2025, 38 in 2024). Three of the four examples sit in the balanced camp. V697744 does
+  not: it is 55% offsetting at location prices.
+- **The balanced camp is where the volume is.** In 2025 the 42 balanced participants are a
+  quarter of the population and 56% of all cleared virtual volume. Market-wide, 77% of
+  cleared volume is offset by the same participant in the same hour (74% in 2024).
+- **The camp persists.** Of 2025's 42 balanced participants, 33 were active in 2024, and
+  25 were balanced then too.
+- **The location price changes little.** On the system price, 2025 has 43 balanced
+  participants with 52.7% of volume. One participant (866816, active in a single month)
+  is above 90% only at the system price. A first version of this chart, on the system
+  price, showed 42 from a different histogram. `docs/bp1_05_distribution.md` gives both.
+- **Not only hubs.** About half of the market's offset volume is supply and demand both at
+  individual nodes. About 38% is both at trading hubs or load aggregation points, and
+  13–16% is one of each. Of the 42 balanced books, 24 offset at both kinds of location,
+  12 mostly at nodes and 6 mostly at hubs.
 - **It is almost never at the same place.** Only 0.5% of volume is offset at the *same*
   location. A participant sells at one location and buys at another.
 
@@ -443,8 +459,8 @@ No entry in `caiso_exploits.tex` matches this pattern.
   presence identifies them with a correlation of 0.995 (see BP4). That would reopen the
   part of the `VB-3` screen that covers 42% of virtual volume.
 - **A population figure for `VB-2`.** The taxonomy has no CAISO measurement for balanced
-  virtual books. BP1 supplies one: 42 participants above 90% offsetting, carrying 49% of
-  volume.
+  virtual books. BP1 supplies one: 42 participants above 90% offsetting at location
+  prices, carrying 56% of 2025's cleared volume (38 and 54% in 2024; BP1-05).
 - **Behavioural breaks as a screen.** A participant whose bidding changes abruptly, like
   V186155 in June, is a cheap event-study anchor that needs no identity.
 

@@ -11,7 +11,11 @@ nodal price: a supply bid counts if its price is at or below MCE, a demand bid
 if at or above. That is an approximation wherever congestion is large.
 
     python src/analysis/bidder_patterns.py            # tables to stdout
-    python src/analysis/bidder_patterns.py --chart    # also rewrite the SVG
+    python src/analysis/bidder_patterns.py --chart    # also write the system-price SVG
+
+The write-up no longer shows this system-price chart. Its chart is BP1-05's
+docs/img/bp1_05_offset_distribution.svg, drawn by bp1_05_distribution.py from each
+location's own price, for 2024 and 2025. --chart is kept for comparison only.
 """
 from __future__ import annotations
 
