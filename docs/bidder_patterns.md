@@ -148,13 +148,60 @@ like any other bid. A holder can accept a small loss on the virtual pair in exch
 larger gain on the CRR. This is exploit `VB-3` in the taxonomy (ETRACOM in CAISO, Louis
 Dreyfus in MISO).
 
-Two things limit it. CAISO has a clawback rule that reduces a CRR holder's payment when the
-same entity's virtual bids materially move the constraint, and since 2017 it covers hubs
-and load aggregation points. And the trick only pays when the CRR position is much larger
-than the virtual position, which can be checked. What the clawback does not reach is two
-separately registered affiliates, one holding the CRR and one placing the virtuals. Public
-data cannot link a virtual participant number to a CRR holder, so that case can be
-described but not tested from here.
+Two things limit it. CAISO has a clawback rule, set out below, that reduces a CRR holder's
+payment when the same entity's virtual bids materially move a constraint. And the trick
+only pays when the CRR position is much larger than the virtual position, which can be
+checked. Public data cannot link a virtual participant number to a CRR holder, so the
+cases the rule misses can be described but not tested from here.
+
+#### What the clawback rule requires
+
+The rule is CAISO tariff section 11.2.4.6, the "CRR Settlement Rule". It takes money back
+only when all four of the following hold. Quotations are from the tariff as of 1 May 2026
+unless another source is named.
+
+1. **Same entity.** The rule applies to "a CRR Holder that is also a Convergence Bidding
+   Entity". All of one business entity's registrations are added together. Separate
+   companies under one parent are not: the market monitor's 2009 design says the rule
+   "cannot be applied across different business entities that may be affiliated with the
+   same parent corporation". The current tariff says nothing either way on affiliates,
+   and we found no later change.
+2. **A binding constraint, and a large enough push on it.** For each transmission
+   constraint that binds in the day-ahead market or the 15-minute market, in each hour,
+   CAISO adds up the effect of the entity's virtual awards on the flow over that
+   constraint. That effect "must exceed ... ten (10) percent of the flow limit".
+3. **The push helps the holder.** The effect "must be in the direction to increase" the
+   value of the holder's CRRs. This is judged against the holder's whole CRR portfolio.
+4. **Day-ahead paid more than real time.** Over the peak or off-peak hours of the day,
+   the constraint must have contributed more to the CRRs' day-ahead value than it would
+   have at 15-minute prices. The amount taken back is that excess, for the hours that
+   passed tests 2 and 3.
+
+**The rule is not limited to bids at the CRR's own two locations.** The flow effect in
+test 2 is computed "for each Node for which the Convergence Bidding Entity had Virtual
+Awards", each weighted by how strongly that location loads the constraint. A bid at a
+neighbouring location counts, in proportion to its effect. Hubs and load aggregation
+points were exempt until 2017 and are now included. One sentence in CAISO's 2017 filing
+says "The CRRs must source or sink at the same location as the virtual award"; it sits in
+the discussion of intertie bids and is not in the tariff or the business practice manual.
+
+What the rule does not reach:
+
+- **Anything under ten percent.** An entity whose virtual awards move a constraint by
+  9% of its limit is untouched, however large its CRR position. A large CRR position
+  makes a small push worthwhile. This follows from the wording; we did not find the
+  market monitor naming it as a gap.
+- **Affiliates**, as in condition 1: one company holds the CRR, a related company places
+  the virtuals.
+- **Unrelated parties.** A trader with no CRRs who moves the constraint is outside the
+  rule, whoever benefits.
+- **Locations with a very weak link to the constraint.** The weights are subject to a
+  minimum effectiveness cutoff. We did not verify its size in the tariff text.
+- **Each constraint on its own.** The test is per constraint, with no adding across
+  constraints. A position spread across many locations can move several constraints by
+  less than ten percent each.
+- **Past enforcement gaps.** A CAISO bulletin says one class of constraint was not
+  evaluated at all from February 2011 to September 2014.
 
 ---
 
@@ -509,7 +556,7 @@ one location in one year, not yet measured for 2025 or by participant (BP4-01).
   in most months from January to August. If their hourly positions move together more closely than
   the price signal explains, they may be one firm under two registrations. That matters
   because CAISO's clawback rule adds up one entity's registrations but not separate
-  affiliates.
+  affiliates (see "What the clawback rule requires" under BP1).
 - **A balanced book to avoid charges**, as in BP1.
 
 ### What would dismiss it as benign
