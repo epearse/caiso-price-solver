@@ -76,8 +76,13 @@ def _dump(name: str, obj: dict) -> Path:
 
 
 # ---------------------------------------------------------------- BP3-01 clear
-def blocks_view(con) -> None:
-    """`blk`: every 2025 virtual block with its location price, MCE fallback and flags."""
+def blocks_view(con, lo: str | None = None, hi: str | None = None) -> None:
+    """`blk`: every 2025 virtual block with its location price, MCE fallback and flags.
+
+    With `lo`/`hi`, only blocks whose UTC hour is in [lo, hi): nodal_clearing.py
+    (BP-03) builds a month at a time, since the whole year in one `cb` table puts the
+    iMac into memory warn."""
+    window = f"where v.ts_gmt >= '{lo}' and v.ts_gmt < '{hi}'" if lo else ""
     con.execute(f"""
         create or replace temp table xw as
         select pseudo_node_id as pnode, node_id as node, grade
@@ -93,6 +98,7 @@ def blocks_view(con) -> None:
         left join xw x using (pnode)
         left join read_parquet('{SPREAD}') s on s.node = x.node and s.ts_gmt = v.ts_gmt
         left join read_parquet('{MCE}') m on m.ts_gmt = v.ts_gmt
+        {window}
     """)
     clr = lambda p: (f"case when side = 'supply' and price <= {p} then mw "
                      f"when side = 'demand' and price >= {p} then mw else 0 end")
