@@ -153,6 +153,20 @@ def bids(a) -> None:
     """, "STARTTIME", a.start, a.end, distinct=True)
 
 
+# PB_CB_PUBLIC_BIDS CSV -> convergence_bids_<year>.parquet columns. Shared with
+# src/ingest/virtuals_2024.py, which builds the 2024 file from caisopeia's day zips.
+VIRTUALS_SELECT = """
+        START_DATE::date            as START_DATE,
+        PSEUDO_SC_ID::bigint        as PSEUDO_SC_ID,
+        PSEUDO_NODE_ID::bigint      as PSEUDO_NODE_ID,
+        NODE_TYPE, SUPPLY_DEMAND_FLAG,
+        strptime(BID_INT_START_TIME_GMT, '%Y-%m-%dT%H:%M:%S%z')::timestamp as BID_INT_START_TIME_GMT,
+        strptime(BID_INT_STOP_TIME_GMT,  '%Y-%m-%dT%H:%M:%S%z')::timestamp as BID_INT_STOP_TIME_GMT,
+        SCHEDULED_BID_X::double     as SCHEDULED_BID_X,
+        SCHEDULED_BID_Y::double     as SCHEDULED_BID_Y
+"""
+
+
 def virtuals(a) -> None:
     """Convergence (virtual) bids, masked identifiers."""
     shard_dir = a.shards or SHARDS / "cb_bid"
@@ -162,16 +176,7 @@ def virtuals(a) -> None:
                                                startdatetime=oasis.noon_stamp(date.fromisoformat(k)))))
     # The ingest step uses BID_INT_START_TIME_GMT directly as the hour key, so it is
     # stored as a naive-UTC timestamp rather than the ISO string OASIS publishes.
-    _compact(_con(), shard_dir, VIRTUAL_BIDS, """
-        START_DATE::date            as START_DATE,
-        PSEUDO_SC_ID::bigint        as PSEUDO_SC_ID,
-        PSEUDO_NODE_ID::bigint      as PSEUDO_NODE_ID,
-        NODE_TYPE, SUPPLY_DEMAND_FLAG,
-        strptime(BID_INT_START_TIME_GMT, '%Y-%m-%dT%H:%M:%S%z')::timestamp as BID_INT_START_TIME_GMT,
-        strptime(BID_INT_STOP_TIME_GMT,  '%Y-%m-%dT%H:%M:%S%z')::timestamp as BID_INT_STOP_TIME_GMT,
-        SCHEDULED_BID_X::double     as SCHEDULED_BID_X,
-        SCHEDULED_BID_Y::double     as SCHEDULED_BID_Y
-    """, "START_DATE", a.start, a.end, distinct=True)
+    _compact(_con(), shard_dir, VIRTUAL_BIDS, VIRTUALS_SELECT, "START_DATE", a.start, a.end, distinct=True)
 
 
 def lmp(a) -> None:
