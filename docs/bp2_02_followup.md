@@ -103,6 +103,18 @@ be 0.22, while the measured null sd is 0.33.
 | 2025, in sample | 21 | 0.64 | 0.53 | 0.023 | 14 |
 | **2024, out of sample** | 20 | **0.68** | 0.52 | **0.018** | **18** |
 
+**The placebo is calibrated: a negative control.** Shifting the outcome calendar by whole weeks (±14 to ±119 days, 32 shifts
+per year) breaks any true alignment and keeps every series' persistence and seasonality. Code: `src/analysis/bp2_02_shift_control.py`.
+
+| shifted calendars | set test rejects at p < 0.05 | any location over the family-wise line | mean set z_rel (sd) |
+|---|---:|---:|---:|
+| 2025 | 1 of 32 | 0 | −0.08 (0.23) |
+| 2024 | 0 of 32 | 0 | 0.06 (0.14) |
+
+At the null rate of 5 %, about 3 rejections are expected across both years; 1 was observed. Shifts of 2 to 17 days, which carry
+more persistence, gave 0 of 64. A peer study (#1934) found that per-pair and day-clustered nulls over-reject on shifted
+calendars. The week-block placebo here does not.
+
 **The edge is broad and does not come from one node.** Drop the three largest and the 2024 mean is still 0.49.
 
 **The edge is smaller than BP2-02 implied.** Over the 20 in 2024:
